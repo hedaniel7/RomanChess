@@ -94,7 +94,7 @@ export class Fight {
   /** Auffälliges kommt in einem Kampf nicht zweimal. */
   once(w: Record<string, number>) { const k = this.pick(Object.fromEntries(Object.entries(w).map(([n, x]) => [n, this.seen.includes(n) ? x * (n === 'wunde' ? 0.5 : 0.05) : x]))); this.seen.push(k); return { [k]: 1 }; }
   /** Bis zum ersten Treffer: wie lange braucht der Angreifer, um heran zu sein? */
-  closeIn(A: Side, t: number) { return Math.max(0.27, Math.min(0.75, (this.gap(t) - 1.45) / 5 + 0.24)); }
+  closeIn(A: Side, t: number) { return Math.max(0.27, Math.min(0.9, (Math.max(this.gap(t), -(A.T.last('adv') + A.foe.T.last('adv'))) - 1.55) / 5.2 + 0.27)); }
   /** Wer angreift, drängt den anderen zurück, aber nicht vom Schauplatz und nicht vom Brett. */
   ground(A: Side, t: number) {
     const mid = (this.a.T.get('adv', t) - this.b.T.get('adv', t)) / 2, f = this.facing(t), d = V(Math.sin(f), 0, Math.cos(f)), p = this.center.clone().addScaledVector(d, mid), ahead = p.clone().addScaledVector(d, A.s * 0.5), edge = HALF - 0.9, out = Math.max(Math.abs(ahead.x), Math.abs(ahead.z)) > edge && Math.max(Math.abs(ahead.x), Math.abs(ahead.z)) > Math.max(Math.abs(p.x), Math.abs(p.z));

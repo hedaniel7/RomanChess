@@ -38,7 +38,7 @@ export class Fighter {
     man.group.add(this.sheath); this.sprint = readGait(man, clips, 'sprint', 1.6, 4); this.reset();
   }
   reset() {
-    this.gearUp({ weapon: 'spear', shield: true }); this.weapon = 'spear'; this.shieldHeld = true; this.dead = 0; this.fade(1); this.blood.reset(); this.bladeBlood.value = this.shieldBlood.value = 0; this.target = null; this.kickAt = null; for (const k of this.impaled) if (k.o.userData.arrow) k.o.removeFromParent(); this.impaled = []; this.lift = 0; this.press = 0; this.dodge.set(0, 0, 0); this.run = this.runW = 0; this.reach = this.length.spear; this.deathClip = null; this.steps = 0;
+    this.gearUp({ weapon: 'spear', shield: true }); this.weapon = 'spear'; this.shieldHeld = true; this.dead = 0; this.fade(1); this.blood.reset(); this.bladeBlood.value = this.shieldBlood.value = 0; this.target = null; this.kickAt = null; for (const k of this.impaled) if (k.o.userData.arrow) k.o.removeFromParent(); this.impaled = []; this.lift = 0; this.press = 0; this.dodge.set(0, 0, 0); this.run = this.runW = 0; this.reach = this.length.spear; this.deathClip = null; this.steps = 0; this.aimed = [null, null]; this.held = [null, null];
     for (const s of Object.values(this.jolt)) s.x = s.v = 0; this.man.forget();
     this.targetL = null; this.offBlood.value = 0; this.spear.whole.visible = true; for (const g of [this.spear.head, this.spear.shaft]) g.removeFromParent();
     this.shield.scale.setScalar(1); this.blade.scale.setScalar(1); this.wear([]); this.stuck.length = 0;
@@ -121,7 +121,9 @@ export class Fighter {
     // Waffenhand
     const R = p.hold[1], len = this.weapon === 'stub' ? this.reach : Math.min(this.reach, this.length[this.weapon] || this.reach); // bricht der Speer mitten im Stoß, führt die Hand die Bewegung zu Ende
     R.at.set(g('hx') + sway * 0.006, g('hy') + br * 0.008 + (this.hipY - 0.88) * 0.6, g('hz') - j.hand.x + p.hip.z * 0.6); R.dir.set(g('dx'), g('dy') + br * 0.012, g('dz')).normalize(); R.elbow.set(g('ex'), g('ey'), g('ez')); R.over = g('over') > 0.5 ? 1 : 0; R.grip = g('gripR');
+    this.swing(0, R.dir, dt, 1); if (this.off) this.swing(1, L.dir, dt, -1);
     const lock = clamp(g('lock')); if (lock > 0 && this.target) { const T = toLocal(this.target(g('u'), g('v'), g('depth'))), dir = T.clone().sub(R.at).normalize(); if (g('cut') > 0.5) R.at.lerp(T.addScaledVector(R.dir, -len), lock); else { const H = T.clone().addScaledVector(dir, -len); R.at.lerp(H, lock); R.dir.lerp(dir, Math.min(1, lock * 1.4)).normalize(); } }
+    this.reachOut(0, R.at, dt, lock > 0.6 ? 24 : 13); if (this.off || !this.shieldHeld) this.reachOut(1, L.at, dt, this.off ? 20 : 11);
     man.solve(p, dt);
     if (lock > 0.3 && this.target) { const got = V(), gq = new THREE.Quaternion(); man.held(1, R.over > 0.5, got, gq); const miss = R.at.clone().sub(got).multiplyScalar(smooth(0.3, 0.9, lock)), m = miss.length(); if (m > 0.004) { miss.multiplyScalar(Math.min(1, 0.2 / m)); p.hip.add(V(miss.x * 0.8, miss.y * 0.25, miss.z)); p.chestQ.multiply(E(Math.min(0.2, m * 0.8), 0, 0)); man.solve(p, dt); } }
     if (this.shieldHeld && !this.dead) this.clearShield(base, sq, R.at, R.dir, dt); else this.dodge.set(0, 0, 0);
@@ -139,6 +141,13 @@ export class Fighter {
     if (this.weapon !== 'blade' && this.blade.parent === man.group) { const off = V(0, man.kind === 'roman' ? 0.0 : 0.0, 0).applyQuaternion(this.sheath.quaternion); this.blade.quaternion.copy(this.sheath.quaternion).multiply(man.kind === 'roman' ? E(0, 0, Math.PI) : new THREE.Quaternion()); this.blade.position.copy(this.sheath.position).add(off); if (man.kind === 'roman') this.blade.position.add(V(0, 0.14, 0).applyQuaternion(this.sheath.quaternion)); }
     man.group.updateMatrixWorld(true);
     return landed;
+  }
+  private aimed: (THREE.Vector3 | null)[] = [null, null]; private held: (THREE.Vector3 | null)[] = [null, null];
+  /** Eine Hand ist schnell, aber nicht beliebig: höchstens `most` Meter pro Sekunde. */
+  private reachOut(n: 0 | 1, at: THREE.Vector3, dt: number, most: number) { const was = this.held[n]; if (!was || dt <= 0) { this.held[n] = at.clone(); return; } const d = at.clone().sub(was), L = d.length(); if (L > most * dt) at.copy(was).addScaledVector(d, (most * dt) / L); was.copy(at); }
+  /** Eine Klinge schwingt auf einem Bogen, sie klappt nie von einem Bild aufs andere um. Zwischen Gegenrichtungen geht der Weg über oben. */
+  private swing(n: 0 | 1, want: THREE.Vector3, dt: number, side: number) {
+    const was = this.aimed[n]; if (!was || dt <= 0) { this.aimed[n] = want.clone(); return; } const a = was.angleTo(want), most = 27 * dt; if (a > most) { const ax = was.clone().cross(want); if (a > 2.5) ax.lerp(V(want.z >= was.z ? 1 : -1, 0, 0.25 * side), smooth(2.5, 3.0, a)); if (ax.lengthSq() < 1e-6) ax.set(1, 0, 0); want.copy(was).applyAxisAngle(ax.normalize(), most); } was.copy(want);
   }
   /** Eigener Arm, Waffe und Knie gehen nie durch den eigenen Schild: er weicht zur Seite, nach unten oder nach vorn aus. */
   private clearShield(at: THREE.Vector3, q: THREE.Quaternion, grip: THREE.Vector3, dir: THREE.Vector3, dt: number) {
