@@ -6,6 +6,7 @@ _Stand 2026-10-28. Rund 25 Minuten Websuche, nichts auf Geräten getestet. Viele
 
 - **Engine: three.js bleibt vorerst.** Entschieden wird nach dem ersten echten Kampf auf dem iPad, bevor die übrigen Figuren entstehen. Größtes Risiko: iOS beendet Web-Apps bei Speichermangel. Erste Ausweichlösung wäre Godot (nativ, kostenlos). Die Punktzahl für Unity unten ist veraltet: Die Unity CLI für KI-Agenten ist seit November 2026 in Version 1.0 erschienen.
 - **Damit ein Wechsel möglich bleibt:** Schachregeln, Kampfabläufe (als reine Daten), 3D-Modelle und Grafik getrennt halten.
+- **Figuren kommen von Rodin (Hyper3D), nicht von Meshy.** Gen-2.5 Max mit drei Ansichten liefert 500.000 Dreiecke, fertige Farbe (6144 px), getrennte Finger und auf Wunsch Skelett und Tierbewegungen. Ein Monat kostete 0,97 € statt 29,15 €. Verbraucht wurden dafür alle rund 40 Credits: 15 Modelle in Max-Qualität, 2 in mittlerer, 13 Skelette. Der bezahlte Plan erlaubt gewerbliche Nutzung.
 - **Meshy Free:** 100 Credits im Monat, aber kein Multi-View, und herunterladen lassen sich nur Modelle aus „Meshy 6 Lite“. Für die echten Figuren braucht es Pro (etwa 20 $ im Monat).
 
 ## Empfehlung auf einen Blick

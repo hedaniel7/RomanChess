@@ -1,5 +1,5 @@
 # Schneidet Vorder-, Seiten- und Rückansicht einer Zeichnung einzeln aus, alle im selben Maßstab, für Meshy.
-# python3 tools/men/cutout.py vision/sheet-05-….jpg vision/meshy/roman-eagle-bearer
+# python3 tools/men/cutout.py vision/sheet-05-….jpg vision/cutouts/roman-eagle-bearer
 import sys
 import cv2
 import numpy as np

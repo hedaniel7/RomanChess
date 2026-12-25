@@ -25,7 +25,9 @@ _Captured 2026-10-10 from Daniel's voice note. An earlier attempt was an empty G
 
 **The whole field stays in view (Daniel, 2026-12-25, 21:42).** His childhood picture is the wizard chess in Harry Potter: you see the whole battlefield, and two of them simply start to fight. So the camera does not zoom in by itself any more. The close view is still there as a setting ("Mehr" → "Nah heran"). The fight may leave the two squares, but in the end **the winner walks onto the square he won**. Neighbours step aside and go back afterwards. A man keeps what he has left: whoever lost his spear or shield stands there with his sword and fights his next fight that way.
 
-**Meshy (Claude's recommendation, not bought yet):** one month of Pro on the Christmas offer (9.50 euros plus VAT), then cancel. Reason: front, side and back pictures together, unlimited downloads, own license. All six people are cut out in `vision/meshy/`. First the eagle bearer. If he looks clearly better than the pawns, redo the pawns too. Ready-made community models are not used for soldiers, the style would not match.
+**All figures exist in 3D now (2026-12-25, 23:10), made with Rodin instead of Meshy.** Daniel paid one month of Hyper3D Rodin (0.97 euros) and connected it to Claude. Twelve figures came out right at the first try: legionary, Germanic warrior, eagle bearer, priest, both queens, both kings, two riders, two horses. Plus both siege towers, the legion eagle, the raven staff and a gladius. Everybody has a skeleton down to the finger joints, the horses also have ten motions (stand, walk, trot, gallop, rear, kick front and back, hit, fall, stop). Group photo: `vision/figures-3d.jpg`. The models: `figures/*.glb`, shrunk from 60 to 5 MB each with no visible difference. The new pawns are clearly better than the Meshy ones and replace them. The Rodin credits are used up, nothing more is needed, the subscription gets cancelled.
+
+Known flaws to fix while building them in: the chest is pulled along when an arm goes up, the priest's wide sleeves stick to his robe, legs poke through the long skirts, the Germanic tower lacks stakes in front and behind and has no ladder. The other four blades (both kings, Agrippina's dagger, the priest's knife) get built from the drawings like the current swords.
 
 **Bug he found:** weapons shook back and forth, as if they kept colliding. It was not the collision. The arm had two equally good solutions and jumped between them in every frame, in 58 of 60 fights, by up to 30 cm. Contact sheets of single pictures never showed it. Fixed, see DECISIONS.md.
 
@@ -51,9 +53,7 @@ What he still noticed:
 - The thrown spear is his favourite, but it kills too easily. The other man could have dodged or defended himself. Open.
 - The winner held his knife in an awkward way. Fixed.
 
-**Next step:** the other figures: first the men on foot (eagle bearer and priest, the kings and queens), then the riders, then the towers in code. Each one replaces its stand-in, the game keeps working all the time.
-
-Also open: finer men from the models we already have (the fighters use about 30,000 of the 160,000 triangles Meshy delivered). If faces and hands still look cheap then, one month of Meshy Pro (about $20, Daniel agrees) or a better tool, after a comparison.
+**Next step:** the other figures: first the men on foot (new pawns, eagle bearer and priest, the kings and queens), then the riders, then the towers. Each one replaces its stand-in, the game keeps working all the time.
 
 **Ideas for the fight book** (add one line each, Claude builds them): `src/battle/book.ts` holds postures and attacks as numbers, `fight.ts` the special scenes.
 
@@ -107,7 +107,7 @@ Notes from Claude, not decided:
 - **Build fights in stages from the start** (approach, spear, break or loss, sword, death), so the dream is added as one more stage instead of a rewrite. Mixing the stages also gives the variety.
 - **The Roman spear is the pilum**, a heavy javelin. Legionaries mainly fought with the sword and threw the pilum first, but it could also be used to stab. A shank that bends or breaks fits it well.
 - **Blood stays for the whole game**, a new game starts clean.
-- **Path:** character sheets (`vision/sheet-…`) → 3D models with Meshy or Tripo → motion-capture moves → one full fight tested on the iPad → only then the other pieces.
+- **Path:** character sheets (`vision/sheet-…`) → 3D models with Rodin → motion-capture moves → one full fight tested on the iPad → only then the other pieces.
 
 ### The pieces (status 2026-12-25)
 
