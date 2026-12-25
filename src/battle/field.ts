@@ -23,7 +23,7 @@ export const center = (sq: number) => V((fileOf(sq) - 3.5) * SQ, 0, (3.5 - rankO
 export class Field {
   readonly group = new THREE.Group(); private at = new Map<number, Figure>(); private spare = new Map<Piece, Figure[]>(); private marks = new THREE.Group(); private made = 0; private turn = 0; private th: Theater;
   readonly actors = new Set<Actor>(); readonly hand: Stagehand;
-  constructor(th: Theater) { this.th = th; this.group.add(this.marks); th.scene.add(this.group); this.hand = new Stagehand(this, th); }
+  constructor(th: Theater) { this.th = th; this.group.add(this.marks); th.scene.add(this.group, this.danger); this.hand = new Stagehand(this, th); }
 
   figure(sq: number) { return this.at.get(sq); }
   /** Wer dort zu Fuß steht und richtig kämpfen kann. */
@@ -35,7 +35,7 @@ export class Field {
     for (const [sq, f] of this.at) if (pos.board[sq] !== f.piece) { free.push(f); this.at.delete(sq); }
     pos.board.forEach((p, sq) => { if (p && !this.at.has(sq)) open.push(sq); });
     for (const sq of open) { const p = pos.board[sq]!, k = free.findIndex((f) => f.piece === p), f = k >= 0 ? free.splice(k, 1)[0] : this.fresh(p); f.body.stand(this.spot(f, sq)); this.at.set(sq, f); }
-    free.forEach((f) => this.retire(f));
+    free.forEach((f) => this.retire(f)); for (const { body } of this.at.values()) if (body instanceof Soldier || body instanceof Rider) body.joy = 0;
   }
   private fresh(piece: Piece): Figure {
     const f = this.spare.get(piece)?.pop(); if (f) return f;
@@ -87,7 +87,7 @@ const out = [make(s.weapon, d.clone().multiplyScalar(0.2).addScaledVector(side, 
   settle(move: Move, arms: Arms, scars?: Scar[]) { const f = this.at.get(move.from)!, foe = this.at.get(move.captured!)!; this.at.delete(move.from); this.at.delete(move.captured!); this.retire(foe); f.body.stand(this.spot(f, move.to)); if (f.body instanceof Soldier && f.body.loots) { f.body.arm(arms); if (scars) f.body.scars = scars; } this.at.set(move.to, f); }
 
   /** Für ein neues Spiel: alle vom Brett, damit jeder frisch und sauber antritt. */
-  clear() { for (const f of this.at.values()) this.retire(f); this.at.clear(); }
+  clear() { this.hand.release(); for (const f of this.at.values()) this.retire(f); this.at.clear(); }
   /** Wer im Weg steht, macht Platz: `lines` sind die Strecken, auf denen gleich gekämpft wird. Ohne `lines` gehen alle zurück auf ihr Feld. */
   makeRoom(lines: Lane[] | null, dt: number, not: number[]) {
     lines ??= this.lane; const all = [...this.at].filter(([sq]) => !not.includes(sq)), d = V(), c = V(), line = new THREE.Line3(); if (!lines && !all.some(([, f]) => f.body.aside)) return true;
@@ -111,6 +111,7 @@ const out = [make(s.weapon, d.clone().multiplyScalar(0.2).addScaledVector(side, 
 
   tick(t: number, dt: number, focus: THREE.Vector3) {
     for (const x of this.timers) x.t -= dt; const due = this.timers.filter((x) => x.t <= 0); if (due.length) { this.timers = this.timers.filter((x) => x.t > 0); for (const x of due) x.done(); }
+    if (this.danger.visible) (this.danger.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.35 * Math.sin(t * 5);
     for (const a of [...this.actors]) a.update(dt); const now = this.watch.filter((x) => (x.left -= dt) <= 0 || x.f()); if (now.length) { this.watch = this.watch.filter((x) => !now.includes(x)); for (const x of now) x.done(); }
     const idle: Body[] = []; for (const { body } of this.all()) { if (!body.group.visible) continue; if (body.still && body instanceof Soldier) idle.push(body); else body.update(t, dt, focus); }
     const n = Math.min(5, idle.length); for (let k = 0; k < n; k++) idle[this.turn++ % idle.length].update(t, (dt * idle.length) / n, focus); // wer nur steht, wird reihum gerechnet
@@ -124,6 +125,16 @@ const out = [make(s.weapon, d.clone().multiplyScalar(0.2).addScaledVector(side, 
 
   /** Zeigt nur, wen `keep` stehen lässt; ohne `keep` alle. */
   show(keep?: (at: THREE.Vector3, sq: number) => boolean) { for (const [sq, f] of this.at) f.body.group.visible = !keep || keep(f.body.group.position, sq); }
+
+  /** Matt: der König der Verlierer legt sein Schwert nieder und kniet, die Sieger jubeln. */
+  async surrender(loser: Side) {
+    const king = [...this.at.values()].find((f) => f.piece.toLowerCase() === 'k' && sideOf(f.piece) === loser)!; for (const { piece, body } of this.at.values()) if (sideOf(piece) !== loser && (body instanceof Soldier || body instanceof Rider)) body.joy = 1; await this.hand.kneel(king);
+  }
+  /** Verwandlung: ein Blitz, und eine andere steht da. */
+  crown(sq: number) { this.th.fx.bolt(center(sq), 0); this.th.world.shake(0.8); this.th.world.sound('thunder', 0.7); }
+  /** Roter Ring unter dem König im Schach. */
+  alarm(sq: number | null) { this.danger.visible = sq !== null; if (sq !== null) this.danger.position.copy(center(sq)).setY(0.014); }
+  private danger = (() => { const m = new THREE.Mesh(flat(new THREE.RingGeometry(0.60, 0.74, 48)), new THREE.MeshBasicMaterial({ color: '#ff3b24', transparent: true, opacity: 0.85, depthWrite: false, fog: false, toneMapped: false })); m.visible = false; m.renderOrder = 3; return m; })();
 
   // ---------- Markieren und Tippen ----------
   select(from: number | null, targets: number[]) {

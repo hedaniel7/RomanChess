@@ -2,26 +2,27 @@
 import * as THREE from 'three';
 
 const MAXW = 6;
-export interface BloodSkin { fade: { value: number }; readonly wounds: THREE.Vector4[]; /** Übernimmt die Flecken eines anderen, etwa der nahen Fassung desselben Mannes. */ take(from: BloodSkin): void; add(rest: THREE.Vector3, size: number, speed?: number): void; step(dt: number): void; reset(): void }
+export interface BloodSkin { fade: { value: number }; /** Farbe der Tunika, nur für Krieger; (0,0,0) lässt sie, wie sie ist. */ readonly cloth: THREE.Vector3; readonly wounds: THREE.Vector4[]; /** Übernimmt die Flecken eines anderen, etwa der nahen Fassung desselben Mannes. */ take(from: BloodSkin): void; add(rest: THREE.Vector3, size: number, speed?: number): void; step(dt: number): void; reset(): void }
 /** Färbt die Haut/Kleidung eines Mannes um seine Wunden herum; läuft langsam nach unten. */
 export function bloodSkin(mat: THREE.MeshStandardMaterial): BloodSkin {
-  const w = Array.from({ length: MAXW }, () => new THREE.Vector4(0, 0, 0, 0)), goal = new Array(MAXW).fill(0), rate = new Array(MAXW).fill(0), fade = { value: 1 }; let n = 0;
+  const w = Array.from({ length: MAXW }, () => new THREE.Vector4(0, 0, 0, 0)), goal = new Array(MAXW).fill(0), rate = new Array(MAXW).fill(0), fade = { value: 1 }, cloth = new THREE.Vector3(); let n = 0;
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uW: { value: w }, uFade: fade });
+    Object.assign(s.uniforms, { uW: { value: w }, uFade: fade, uCloth: { value: cloth } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vRest; uniform vec4 uW[${MAXW}]; uniform float uFade; float wet;
+      varying vec3 vRest; uniform vec4 uW[${MAXW}]; uniform float uFade; uniform vec3 uCloth; float wet;
       float hb(vec3 p){ return fract(sin(dot(p, vec3(12.98,78.23,37.71))) * 43758.5); }
       float nb(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(mix(hb(i),hb(i+vec3(1,0,0)),f.x),mix(hb(i+vec3(0,1,0)),hb(i+vec3(1,1,0)),f.x),f.y),mix(mix(hb(i+vec3(0,0,1)),hb(i+vec3(1,0,1)),f.x),mix(hb(i+vec3(0,1,1)),hb(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         if (uFade < .999 && nb(gl_FragCoord.xyy * .6) * .98 + .01 > uFade) discard;
+        { float dye = smoothstep(.004, .030, diffuseColor.b - diffuseColor.r) * step(.001, uCloth.x + uCloth.y), lum = dot(diffuseColor.rgb, vec3(.3,.5,.2)); diffuseColor.rgb = mix(diffuseColor.rgb, uCloth * lum * 4.6, dye); }
         wet = 0.; { float n1 = nb(vRest * 70.), n2 = nb(vRest * vec3(95., 12., 95.));
         for (int i = 0; i < ${MAXW}; i++) if (uW[i].w > .001) { vec3 d = vRest - uW[i].xyz; float down = step(d.y, 0.); d.y *= mix(1., mix(.62, .20, smoothstep(.45, .8, n2)), down); float r = length(d) / uW[i].w; wet = max(wet, 1. - smoothstep(.55, 1., r + (n1 - .5) * .5)); } }
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.16,.010,.008) * (.55 + .7 * diffuseColor.r), wet * .93);`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1. - wet; roughnessFactor = mix(roughnessFactor, .30, wet * .85);');
   };
   mat.needsUpdate = true;
-  return { fade, wounds: w, take(from) { from.wounds.forEach((x, k) => { if (x.w > 0) { w[k].copy(x); goal[k] = Math.max(goal[k], x.w); } }); }, add(p, size, speed = 0.12) { const k = n++ % MAXW; w[k].set(p.x, p.y, p.z, size * 0.25); goal[k] = size; rate[k] = speed; }, step(dt) { for (let k = 0; k < MAXW; k++) if (w[k].w > 0 && w[k].w < goal[k]) w[k].w = Math.min(goal[k], w[k].w + rate[k] * dt * (0.25 + (goal[k] - w[k].w) / goal[k])); }, reset() { n = 0; for (const x of w) x.set(0, 0, 0, 0); } };
+  return { fade, cloth, wounds: w, take(from) { cloth.copy(from.cloth); from.wounds.forEach((x, k) => { if (x.w > 0) { w[k].copy(x); goal[k] = Math.max(goal[k], x.w); } }); }, add(p, size, speed = 0.12) { const k = n++ % MAXW; w[k].set(p.x, p.y, p.z, size * 0.25); goal[k] = size; rate[k] = speed; }, step(dt) { for (let k = 0; k < MAXW; k++) if (w[k].w > 0 && w[k].w < goal[k]) w[k].w = Math.min(goal[k], w[k].w + rate[k] * dt * (0.25 + (goal[k] - w[k].w) / goal[k])); }, reset() { n = 0; for (const x of w) x.set(0, 0, 0, 0); } };
 }
 
 export interface Ground { splat(x: number, z: number, along: number, across: number, angle: number, strength: number, wild?: number): void }

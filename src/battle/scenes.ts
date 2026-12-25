@@ -37,6 +37,13 @@ export class Stagehand {
   /** Wer überlebt hat, steht wieder als Soldat da, mit Blut und Pfeilen im Schild. */
   back(a: Actor) { const m = this.made.find((x) => x.a === a)!; const s = m.stands!; s.group.position.copy(a.at).setY(0); s.heading = a.heading; if (s.loots) { s.arm({ ...a.F.holding, weapon: a.weapon, shield: a.shield }); s.scars = a.F.scars; } s.blood.take(a.F.blood); s.group.visible = true; this.end(a); }
   private end(a: Actor) { a.F.root.visible = false; a.F.blade.visible = true; this.field.actors.delete(a); this.made = this.made.filter((x) => x.a !== a); }
+  private beaten: Actor | null = null;
+  /** Der geschlagene König: Schwert fort, auf die Knie, Kopf gesenkt. Bleibt so, bis neu aufgestellt wird. */
+  async kneel(king: Figure) {
+    const p = king.body.group.position.clone(), out = V(0, 0, (king.body as Soldier).kind === 'roman' ? -1 : 1), a = this.man(king, p.clone().addScaledVector(out, 5)); this.beaten = a; await this.wait(0.7); a.pose(0.35, { hx: -0.42, hy: 1.10, hz: 0.42, dx: 0.7, dy: 0.1, dz: 0.4, nod: 0.25 }); await this.wait(0.45); a.drop(out.clone().multiplyScalar(1.4), 0.5); this.world.sound('drop', 0.8); await this.wait(0.35);
+    a.pose(0.55, { crouch: 0.44, stride: 0.62, width: 0.36, lean: 0.26, nod: 0.55, hx: -0.24, hy: 0.62, hz: 0.24, dx: 0.4, dy: -0.3, dz: 0.6, gripR: 0.2, sx: 0.24, sy: 0.62, sz: 0.22, gripL: 0.2 }); await this.wait(0.8);
+  }
+  release() { if (this.beaten) { const a = this.beaten; this.beaten = null; const m = this.made.find((x) => x.a === a); if (m) this.back(a); } const { props } = this.world; for (const p of props.splice(0)) p.o.removeFromParent(); }
   /** Tote und liegen gebliebene Dinge verschwinden, das Blut bleibt. */
   async fade(...l: Actor[]) { const { props } = this.world, mine = props.slice(this.props0); for (let k = 1; k > 0; k -= 0.1) { for (const a of l) a.F.fade(k); for (const p of mine) { p.rest = true; p.p.y -= 0.012; } await this.wait(0.03); } this.clear(mine); for (const a of l) this.end(a); }
   private clear(mine: Prop[]) { const { props } = this.world; for (const p of mine) { p.o.removeFromParent(); const i = props.indexOf(p); if (i >= 0) props.splice(i, 1); } }

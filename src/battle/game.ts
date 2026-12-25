@@ -33,7 +33,7 @@ async function start() {
   function newGame(fen = START) { if (busy) return; history = [{ pos: fromFen(fen), san: '' }]; stage.board.blood.wipe(); th.fx.wipe(); th.arrows.wipe(); th.sweep(); field.clear(); refresh(); }
   /** Nimmt den eigenen letzten Zug zurück, samt der Antwort des Computers. Das Blut bleibt. */
   function undo() { if (busy || history.length === 1) return; history.pop(); if (current().turn === COMPUTER && history.length > 1) history.pop(); refresh(); }
-  function refresh() { selected = null; field.select(null, []); field.arrange(current()); tell(); }
+  function refresh() { selected = null; field.hand.release(); const p = current(); field.alarm(inCheck(p) ? p.board.findIndex((x) => x === (p.turn === 'w' ? 'K' : 'k')) : null); field.select(null, []); field.arrange(current()); tell(); }
 
   /** Erster Tipp wählt eine eigene Figur, zweiter Tipp auf ein markiertes Feld zieht. */
   async function tap(sq: number | null) {
@@ -56,7 +56,7 @@ async function start() {
       const duel = !!field.soldier(move.from) && !!field.soldier(move.captured), scene = field.hand.choose(field.cast(move), duel); // zu Fuß gegen zu Fuß wird gekämpft, alles andere sind Szenen
       if (scene) { skipping = false; acting = true; document.body.dataset.duel = 'on'; await field.play(move, scene); acting = skipping = false; delete document.body.dataset.duel; } else await battle(move, colorOf(pos.board[move.from]!) === 'w' ? 'roman' : 'german');
     }
-    history.push(next); refresh();
+    if (move.promotion) field.crown(move.to); history.push(next); refresh(); if (status(next.pos) === 'checkmate' && length !== 'off') { if (!skipping) await field.surrender(next.pos.turn === 'w' ? 'roman' : 'german'); }
   }
 
   let acting = false, skipping = false; // eine Szene läuft; Überspringen spult vor
