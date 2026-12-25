@@ -17,7 +17,7 @@ import { openTheater } from './theater.ts';
 
 const COMPUTER = 'b', DEPTH = 3; // Halbzüge, die der Computer vorausrechnet
 const VIEWS = { standard: { polar: 0.72, turn: 0 }, above: { polar: 0.02, turn: 0 } };
-type Length = 'off' | NonNullable<Choice['length']>;
+type Length = 'off' | 'mixed' | NonNullable<Choice['length']>;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T, still = location.search.includes('still');
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -62,15 +62,15 @@ async function start() {
   let acting = false, skipping = false; // eine Szene läuft; Überspringen spult vor
 
   // ---------- Kampf ----------
-  let length = (remember.get('kampf') ?? 'short') as Length, near = remember.get('kamera') === 'near'; // sonst bleibt das ganze Feld im Bild (Daniels Wunsch, wie beim Zauberschach)
+  let length = (remember.get('kämpfe') ?? 'mixed') as Length, near = remember.get('kamera') === 'near'; // sonst bleibt das ganze Feld im Bild (Daniels Wunsch, wie beim Zauberschach)
   let duel: { R: Fighter; G: Fighter; planted: THREE.Object3D[]; fight: Fight; move: Move; winner: Side; near: boolean; t: number; /** Der Sieger geht auf sein Feld: ab wann, bis wann */ leave: number; there: number; skip: boolean; hidden: Set<number>; done(): void } | null = null;
   const gaze = V(), home = { at: V(), target: V() };
   async function battle(move: Move, winner: Side) {
     const mine = field.soldier(move.from)!, foe = field.soldier(move.captured!)!, a = mine.group.position.clone(), b = foe.group.position.clone(), [rs, gs] = winner === 'roman' ? [mine, foe] : [foe, mine], r = rs.group.position, g = gs.group.position, close = near;
-    gaze.copy(a).add(b).multiplyScalar(0.5); mine.foe = b; foe.foe = a; if (close) await Promise.all([th.fetchHeroes(), dip(1, 0.22)]); else await field.wait(0.4); // erst ansehen, dann kämpfen
+    gaze.copy(a).add(b).multiplyScalar(0.5); mine.foe = b; foe.foe = a; if (close) await Promise.all([th.fetchHeroes(), dip(1, 0.22)]); else await field.wait(0.06); // Angriff heißt Angriff
     const { R, G } = th.cast(rs.who, gs.who, close), planted = [rs.plant(), gs.plant()].filter((o) => o !== null); for (const o of planted) scene.add(o);
     th.sweep(); stage.board.blood.dry(); R.reset(); G.reset(); mine.group.visible = foe.group.visible = false; R.wear(rs.scars); G.wear(gs.scars); R.blood.take(rs.blood); G.blood.take(gs.blood); // wer schon blutig war, bleibt es
-    const fight = new Fight(R, G, th.world, gaze.clone(), Math.atan2(g.x - r.x, g.z - r.z), { winner, seed: Math.random(), length: length === 'off' ? 'short' : length, start: r.distanceTo(g) / 2, arms: { roman: rs.fighting, german: gs.fighting } }); fight.update(0, 0); fight.update(0, 0);
+    const fight = new Fight(R, G, th.world, gaze.clone(), Math.atan2(g.x - r.x, g.z - r.z), { winner, seed: Math.random(), length: length === 'off' ? 'short' : length === 'mixed' ? undefined : length, start: r.distanceTo(g) / 2, arms: { roman: rs.fighting, german: gs.fighting } }); fight.update(0, 0); fight.update(0, 0);
     if (close) { home.at.copy(camera.position); home.target.copy(controls.target); const o = camera.position.clone().sub(controls.target); mode('fight'); cam.start(fight, Math.atan2(-o.z, o.x)); }
     const over = new Promise<void>((done) => { duel = { R, G, planted, fight, move, winner, near: close, t: 0, leave: 0, there: 0, skip: false, hidden: new Set(), done }; }); document.body.dataset.duel = 'on'; if (close) await dip(0, 0.3); await over; if (close) await dip(1, 0.22);
     const d = duel!; duel = null; delete document.body.dataset.duel; if (d.t < fight.hit + 1.2) field.stain(b); field.settle(move, d.t < fight.hit ? mine.arms : fight.spoils, d.t < fight.hit ? undefined : fight.keepsakes); field.soldier(move.to)!.blood.take((winner === 'roman' ? R : G).blood);
@@ -111,7 +111,7 @@ async function start() {
     if (skipping && !ahead) { for (let k = 0; k < 7; k++) frame(Math.max(dt, 1 / 40), now, false, true); dt = 0; }
     clock += dt; const list = runs; runs = []; for (const x of list) { x.t += dt; const k = Math.min(1, x.t / x.s); x.step(k); if (k < 1) runs.push(x); else x.done(); }
     if (duel) clash(duel, dt, now); else { th.debris(dt); field.makeRoom(null, dt, []); } if (!cam.on && !flight) controls.update();
-    field.tick(clock, dt, gaze); const eye = camera.position.clone().sub(controls.target), steep = eye.y / eye.length(); stage.seen(eye.length(), steep); field.discs(steep); stage.tick(clock);
+    field.tick(clock, dt, gaze); const eye = camera.position.clone().sub(controls.target), steep = eye.y / eye.length(); stage.seen(eye.length(), steep); field.discs(steep); stage.tick(clock); if (!ahead) th.ambient(clock, dt);
     if (cam.on) stage.focus(V(cam.aim.x, 0, cam.aim.z), 4.2); else stage.focus(V(), HALF + 3.4);
     if (draw) renderer.render(scene, camera);
   }
@@ -123,7 +123,7 @@ async function start() {
     $('again').hidden = !over(); $<HTMLButtonElement>('undo').disabled = busy || history.length === 1; $<HTMLButtonElement>('new').disabled = busy;
     const w = history.slice(1).map((h) => h.san), rows: string[] = []; for (let i = 0; i < w.length; i += 2) rows.push(`${i / 2 + 1}. ${w[i]} ${w[i + 1] ?? ''}`); $('moves').textContent = rows.join('   ') || 'Noch keine Züge';
   }
-  function setLength(l: Length) { length = l; remember.set('kampf', l); for (const b of document.querySelectorAll<HTMLButtonElement>('[data-len]')) b.setAttribute('aria-pressed', String(b.dataset.len === l)); }
+  function setLength(l: Length) { length = l; remember.set('kämpfe', l); for (const b of document.querySelectorAll<HTMLButtonElement>('[data-len]')) b.setAttribute('aria-pressed', String(b.dataset.len === l)); }
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-len]')) b.onclick = () => setLength(b.dataset.len as Length); setLength(length);
   function setNear(n: boolean) { near = n; if (n) void th.fetchHeroes(); remember.set('kamera', n ? 'near' : 'field'); for (const b of document.querySelectorAll<HTMLButtonElement>('[data-cam]')) b.setAttribute('aria-pressed', String((b.dataset.cam === 'near') === n)); }
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-cam]')) b.onclick = () => setNear(b.dataset.cam === 'near'); setNear(near);

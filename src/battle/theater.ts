@@ -4,6 +4,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { asset } from './assets.ts';
 import { Arrows } from './archer.ts';
+import { makeCamp } from './camp.ts';
+import { Ravens } from './ravens.ts';
 import { Drops } from './blood.ts';
 import { Chips } from './chips.ts';
 import { Effects } from './fx.ts';
@@ -40,8 +42,9 @@ export async function openTheater(view: HTMLElement, progress: (k: number) => vo
   const cam = new FightCam(camera, controls), world: World = { blood: drops, props: [], scene, sound: (n, p) => sound.play(n, p), chips: (a, d, n, k) => chips.burst(a, d, n, k), shake: (k) => { cam.shake = Math.min(1.4, cam.shake + k); } };
   let ratio = Math.min(devicePixelRatio, 2), sum = 0, frames = 0, wait = 0, rate = 0, limit = Infinity, rest = 0;
   const kit = models(files, mats, clips, extra ? { eagle: extra[4].scene, staff: extra[5].scene, oval: extra[6] } : {}), arrows = new Arrows(kit); scene.add(arrows.group);
+  const camp = makeCamp((k) => kit.piece(k)), ravens = new Ravens(camp.perches); scene.add(camp.group, ravens.mesh); const smoulder = camp.fires.map(() => 0); let air = 0;
   return {
-    renderer, stage, scene, drops, chips, fx, arrows, camera, controls, cam, world, models: kit, horses: extra && ({ roman: extra[0], german: extra[1] } as Record<Side, Horse>), towers: extra && ({ roman: extra[2].scene, german: extra[3].scene } as Record<Side, THREE.Group>),
+    renderer, stage, scene, drops, chips, fx, arrows, ravens, camera, controls, cam, world, models: kit, horses: extra && ({ roman: extra[0], german: extra[1] } as Record<Side, Horse>), towers: extra && ({ roman: extra[2].scene, german: extra[3].scene } as Record<Side, THREE.Group>),
     /** Ein beweglicher Mann für eine Szene; `n` zählt, wenn derselbe zweimal gebraucht wird. */
     fighter: (w: Who, n = 0) => fighter(w, false, n),
     get R() { return R; }, get G() { return G; },
@@ -49,6 +52,8 @@ export async function openTheater(view: HTMLElement, progress: (k: number) => vo
     cast(r: Who, g: Who, near = false) { R.root.visible = G.root.visible = false; R = fighter(r, near); G = fighter(g, near); return { R, G }; }, fetchHeroes,
     /** Alles außer den Kämpfern: fallende Dinge, Blut, Splitter. */
     debris(h: number) { stepProps(world.props, h, (n, p) => sound.play(n, p)); drops.step(h); chips.step(h); arrows.step(h, (at) => { if (Math.random() < h * 26) fx.puff('fire', at, 1, 0.02); }); fx.step(h); stage.weather(fx.gloom, fx.flash); stage.board.blood.flush(); },
+    /** Was von selbst geschieht: Feuerstellen, Fahnen, Raben. `rich` = 0 spart Teilchen, wenn das Gerät ruht. */
+    ambient(t: number, dt: number) { air += dt; camp.tick(t); ravens.step(t, dt); camp.fires.forEach((f, i) => { smoulder[i] += dt * (10 + f.wide * 34); while (smoulder[i] > 1) { smoulder[i]--; const p = f.at.clone().add(new THREE.Vector3((Math.random() - 0.5) * f.wide, 0, (Math.random() - 0.5) * f.wide)), x = Math.random(); fx.puff(x < 0.82 ? 'fire' : x < 0.93 ? 'smoke' : 'ember', p, 1, f.wide * 0.18); } }); void air; },
     sweep() { for (const p of world.props) p.o.removeFromParent(); world.props.length = 0; drops.clear(); },
     step(fight: Fight, t: number, dt: number) { const h = dt * fight.pace(t); fight.update(t + h, h); this.debris(h); return t + h; },
     get ratio() { return ratio; }, get rate() { return rate; },

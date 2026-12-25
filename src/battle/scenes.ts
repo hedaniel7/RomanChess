@@ -131,6 +131,13 @@ export const SCENES: Record<string, Scene> = {
     const high = s.fx.fire(() => b.clone().setY(any(0.5, 2.1)), 1.2, 2, 120); await s.wait(0.9); high(); for (const f of stuck) f(); const v = await s.wreck(X, d, 0.7, true); await s.wait(0.9); void s.fade(v); t.archer.watch(null); await s.sink(X, 0.2); await t.go(goal);
   } },
   // ---------- Die Priester ----------
+  /** Der germanische Priester las den Vogelflug. Heute lesen die Vögel ihn. */
+  ravens: { by: ['priest'], on: ['foot', 'priest', 'rider'], weight: ({ A }) => ((A.body as Soldier).kind === 'german' ? 1.3 : 0), async play(s, { A, X, a, b, d, goal }) {
+    const m = A.body as Soldier, w = s.world, v = X.body instanceof Soldier ? s.man(X, a) : null, x = X.body instanceof Rider ? X.body : null; m.face(b); m.foe = b.clone(); m.call = 1; s.fx.storm = 0.45; if (v) v.brace(0.3, 0.6); const head = () => (v ? v.F.bodyPoint('head', V(0, 1.55, 0)) : b.clone().setY(2.0)); s.th.ravens.call(head); await s.wait(1.15);
+    if (v) for (let k = 0; k < 6; k++) { v.now().pose(0.15, { ...v.guard, lean: any(-0.1, 0.5), twist: any(-0.8, 0.8), nod: any(-0.3, 0.5), crouch: 0.12 + k * 0.04, hx: any(-0.5, 0.1), hy: any(1.3, 1.95), hz: any(0.1, 0.45), dx: any(-1, 1), dy: any(0, 1), dz: 0.4, ...(v.shield ? { sy: any(1.0, 1.45), syaw: any(-0.5, 0.9), spitch: any(-0.8, 0) } : { sx: any(0, 0.4), sy: any(1.3, 1.7), sz: 0.3 }) }); const h = V(any(-0.07, 0.07), any(1.42, 1.66), 0.08); w.sound('swing', 0.6); if (k > 1) v.bleed('head', h, 0.05, V(any(-1, 1), 0.6, any(-1, 1)), 14); await s.wait(0.22); }
+    else { x!.act('rear'); await s.wait(1.0); }
+    const f = v ?? s.extra(x!.who as 'horseman' | 'rider', x!.unhorse().setY(0), Math.atan2(-d.x, -d.z)); if (v) { v.drop(V(any(-1, 1), 1, any(-1, 1)), 1); v.fall(Math.random() < 0.5 ? 'deathSpin' : 'deathA'); } else { f.fling(d, s.room(b, d, 1.2), 0.2, 0.95); void s.flee(x!, V(d.z, 0, -d.x)); } s.th.ravens.call(() => f.F.bodyPoint('spine2', V(0, 1.3, 0))); await s.wait(1.5); s.th.ravens.call(null); s.fx.storm = 0; m.call = 0; void s.fade(f); await s.wait(0.2); m.foe = null; await A.body.go(goal);
+  } },
   /** Der Adler trägt Jupiters Blitz, der Stab ruft Donar. */
   lightning: { by: ['priest'], on: ['foot', 'priest', 'rider', 'tower'], weight: () => 1.1, async play(s, { A, X, a, b, d, goal }) {
     const m = A.body as Soldier, w = s.world, X0 = kind(X), v = X.body instanceof Soldier ? s.man(X, a) : null; m.face(b); m.foe = b.clone(); m.call = 1; s.fx.storm = 1; if (v) v.brace(0.3, 0.2); else if (X.body instanceof Rider) X.body.foe = a.clone(); else (X.body as Tower).archer.watch(a.clone().setY(1.5)); await s.wait(0.75);
