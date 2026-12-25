@@ -138,13 +138,13 @@ Qualität habe ich nicht selbst getestet. Typische Schwächen von KI-Figuren (ä
 - **Ruhe spart Strom:** Wenn nichts geschieht, wird nur jedes zweite Bild gezeichnet.
 - **Geprüft:** 9 ganze Partien bis zum Matt plus Sonderstellungen (en passant, Umwandlung, Rochade, Zug zurück, Überspringen zu zufälligen Zeiten), nach jedem Zug Feld gegen Stellung verglichen, keine Abweichung. Brett 270.000 Dreiecke und 213 Zeichenaufrufe, Kampf 314.000 und 135. Auf einem echten Telefon noch nicht gemessen.
 
-## Nachtrag 2026-12-25, 22 Uhr: zitternde Waffen
+## Nachtrag 2026-12-25, 21:40 Uhr: zitternde Waffen
 
 - **Ursache:** Der Arm wurde in jedem Bild aus dem vorigen neu geschätzt und fand abwechselnd zwei verschiedene Lösungen. Dazu lief die Hand beim Umgreifen mitten durch die eigene Schulter, und beim Anhalten nach dem Rennen sprang ein Fuß bis zu 2,5 m weit.
 - **Lösung:** Ellbogen und Handgelenk haben ein Gedächtnis und bewegen sich stetig auf die neue Lösung zu (`ArmState` in `man.ts`), der Griff sitzt trotzdem genau. Die Hand hält 25 cm Abstand zur Schulter. An- und Auslaufen, Treten und Fallen blenden weich über.
 - **Messung statt Augenmaß:** Gezählt wird, wie oft die Waffenspitze von Bild zu Bild hin und her springt. Vorher 5.333 Mal in 60 Kämpfen, jetzt 21 Mal in 90, höchstens 3 cm. Daneben gehen jetzt 2 von 127 Treffern statt 11 von 128. Diese Messung gehört ab jetzt zu jeder Änderung an der Bewegung.
 
-## Nachtrag 2026-12-25, 22:30 Uhr: Kämpfe auf dem ganzen Feld
+## Nachtrag 2026-12-25, 21:55 Uhr: Kämpfe auf dem ganzen Feld
 
 - **Kein Schnitt mehr.** Der Kampf beginnt auf den echten Feldern (`Choice.start`), die feinen Männer ersetzen die leichten an Ort und Stelle. Für Wurf und Sturm nehmen beide erst Abstand.
 - **Platz machen** (`Field.makeRoom`): Die Wege im Kampf sind geplant, also weichen Nachbarn schon aus, bevor jemand ankommt, und halten untereinander Abstand. Danach gehen alle zurück.

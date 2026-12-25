@@ -25,7 +25,7 @@ _Captured 2026-10-10 from Daniel's voice note. An earlier attempt was an empty G
 
 **The whole field stays in view (Daniel, 2026-12-25, 21:42).** His childhood picture is the wizard chess in Harry Potter: you see the whole battlefield, and two of them simply start to fight. So the camera does not zoom in by itself any more. The close view is still there as a setting ("Mehr" → "Nah heran"). The fight may leave the two squares, but in the end **the winner walks onto the square he won**. Neighbours step aside and go back afterwards. A man keeps what he has left: whoever lost his spear or shield stands there with his sword and fights his next fight that way.
 
-**Meshy:** one month of Pro on the Christmas offer (9.50 euros plus VAT), then cancel. Reason: front, side and back pictures together, unlimited downloads, own license. All six people are cut out in `vision/meshy/`. First the eagle bearer. If he looks clearly better than the pawns, redo the pawns too. Ready-made community models are not used for soldiers, the style would not match.
+**Meshy (Claude's recommendation, not bought yet):** one month of Pro on the Christmas offer (9.50 euros plus VAT), then cancel. Reason: front, side and back pictures together, unlimited downloads, own license. All six people are cut out in `vision/meshy/`. First the eagle bearer. If he looks clearly better than the pawns, redo the pawns too. Ready-made community models are not used for soldiers, the style would not match.
 
 **Bug he found:** weapons shook back and forth, as if they kept colliding. It was not the collision. The arm had two equally good solutions and jumped between them in every frame, in 58 of 60 fights, by up to 30 cm. Contact sheets of single pictures never showed it. Fixed, see DECISIONS.md.
 
