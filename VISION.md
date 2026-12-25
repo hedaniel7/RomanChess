@@ -17,6 +17,32 @@ _Captured 2026-10-10 from Daniel's voice note. An earlier attempt was an empty G
 - The "pawn = whole legion" idea stays in the background only, maybe as a later skin or mode.
 - Target devices: iPhone and iPad first (Daniel has an iPhone 14), later everything. Daniel has no Mac, only Ubuntu 22.04, so browser first; App Store later via a cloud Mac build.
 
+## Update 2026-12-25 (Daniel): real battle
+
+What Daniel decided or asked for. Where it differs from the older sections, this one counts.
+
+- **A real battle.** Living soldiers who fight and kill each other, brutal because it is believable (roughly PG-13 to 18). The players are the commanders. It should feel like it is about something.
+- **One man per piece.**
+- **Blood is random and stays** on the battleground.
+- **Variety.** No fight should look like the last one; ideally each is unique.
+- **Romans stand in a row with big shields in front and spears.** Shields never on the back.
+- **Art style:** panel B in `vision/style-four-panels-B-chosen.jpg`: realistic people, softly brushed surfaces.
+- **Light:** normal and well lit, like that panel B. No harsh sun, no long shadows, not too dark.
+- **Has to run in real time on phone and iPad.**
+- **Two versions:** the marble and oak statue version is kept on the branch `battle-test`; the real battle is the main one. The Han dynasty is parked (`parked-han-pawn`).
+
+### Long-term dream
+
+**A fight in stages.** A Roman and a German fight with spears. A spear breaks. The Roman draws his sword and the fight goes on. If the game can do this, it is worth it to Daniel.
+
+### Suggestions from Claude, not decided
+
+- **Build fights in stages from the start** (approach, spear, break or loss, sword, death), so the dream is added as one more stage instead of a rewrite. Mixing the stages also gives the variety.
+- **The Roman spear is the pilum**, a heavy javelin. Legionaries mainly fought with the sword and threw the pilum first, but it could also be used to stab. A shank that bends or breaks fits it well.
+- **Pieces:** pawn legionary / spearman; knight cavalryman / rider on a shaggy horse; bishop eagle bearer / priest in a wolf skin; rook bolt thrower / aurochs bull; queen Agrippina / Thusnelda; king Germanicus / Arminius.
+- **Blood stays for the whole game**, a new game starts clean.
+- **Path:** character sheets (`vision/sheet-…`) → 3D models with Meshy or Tripo → motion-capture moves → one full fight tested on the iPad → only then the other pieces.
+
 ## Open questions
 
 - Who is Black?
