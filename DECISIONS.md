@@ -2,6 +2,12 @@
 
 _Stand 2026-10-28. Rund 25 Minuten Websuche, nichts auf Geräten getestet. Viele Zahlen stammen aus Sekundärquellen (Blogs, Preisvergleiche): vor dem Bezahlen auf der offiziellen Seite prüfen. **(ä)** = älteres Wissen, in dieser Recherche nicht neu geprüft. Alle Punktwerte sind meine Einschätzung._
 
+## Nachtrag 2026-12-25: Engine und Meshy
+
+- **Engine: three.js bleibt vorerst.** Entschieden wird nach dem ersten echten Kampf auf dem iPad, bevor die übrigen Figuren entstehen. Größtes Risiko: iOS beendet Web-Apps bei Speichermangel. Erste Ausweichlösung wäre Godot (nativ, kostenlos). Die Punktzahl für Unity unten ist veraltet: Die Unity CLI für KI-Agenten ist seit November 2026 in Version 1.0 erschienen.
+- **Damit ein Wechsel möglich bleibt:** Schachregeln, Kampfabläufe (als reine Daten), 3D-Modelle und Grafik getrennt halten.
+- **Meshy Free:** 100 Credits im Monat, aber kein Multi-View, und herunterladen lassen sich nur Modelle aus „Meshy 6 Lite“. Für die echten Figuren braucht es Pro (etwa 20 $ im Monat).
+
 ## Empfehlung auf einen Blick
 
 | Thema | Empfehlung | Grund |

@@ -17,6 +17,26 @@ _Captured 2026-10-10 from Daniel's voice note. An earlier attempt was an empty G
 - The "pawn = whole legion" idea stays in the background only, maybe as a later skin or mode.
 - Target devices: iPhone and iPad first (Daniel has an iPhone 14), later everything. Daniel has no Mac, only Ubuntu 22.04, so browser first; App Store later via a cloud Mac build.
 
+## Start here next time (status 2026-12-25)
+
+**Where we are.** All 12 standard pieces are designed (`vision/`). A test showed that a drawing can become a soldier who moves: Meshy 7.5 turned one front picture of the Roman pawn into a 3D model, and it ran cleanly after being reduced to 10K triangles (`vision/meshy/roman-pawn-run-test.jpg`).
+
+**What the test showed**
+
+- Good: face, hands, feet and the back came out well from a single picture. The skirt follows the legs.
+- To fix: the metal shoulder plates stretch like rubber when the arm swings back. Plan: separate, stiff plates. The two men fighting get a more detailed model than the rest.
+- To fix: he runs like a jogger. A legionary in armour with a big shield moves lower and heavier.
+- Not tested yet: a sword strike, colour on the model, and how it runs on the iPad.
+
+**Next steps, in this order**
+
+1. Free, in Meshy: open the simple copy of the Roman under Assets, tap Rig if needed, choose "Triple Combo Attack" and look at the shoulders.
+2. Open "Roman Chess battle test" on the iPad for ten minutes. Does it stutter, get hot or go black? This decides whether three.js stays (see `DECISIONS.md`).
+3. If both are fine: buy one month of Meshy Pro (about $20) when there is an hour to make the figures in one go. Not earlier, because the month starts right away.
+4. Make both pawns with multi-view. The pictures are ready in `vision/meshy/`: front, right side and back for each.
+5. Claude builds weapons, shields and towers in code, then one full fight: spears, a spear breaks, sword, blood that stays.
+6. Only if that fight convinces Daniel on the iPad: the other pieces, then the choose-your-army menu.
+
 ## Update 2026-12-25 (Daniel): real battle
 
 What Daniel decided or asked for. Where it differs from the older sections, this one counts.
