@@ -31,7 +31,7 @@ function splinters(b: Build, y: number, up: number, r: number, box: Box) { for (
 /** Schaft: Rundung der Zeichnung um den Stab legen */
 const wrap = (y0: number, y1: number) => (_x: number, y: number, _z: number, u: number): [number, number] => [0.12 + 0.76 * Math.abs(1 - 2 * ((u * 2) % 1)), 1 - (y - y0) / (y1 - y0)];
 
-export const PILUM = { tip: 0.98, butt: -1.02 }, SPEAR = { tip: 1.10, butt: -1.02 }, GLADIUS = { tip: 0.60 }, KNIFE = { tip: 0.32 }, LONG = { tip: 0.82 }, DAGGER = { tip: 0.36 };
+export const PILUM = { tip: 0.98, butt: -1.02 }, SPEAR = { tip: 1.10, butt: -1.02 }, GLADIUS = { tip: 0.60 }, KNIFE = { tip: 0.32 }, SAX = { tip: 0.62 }, LONG = { tip: 0.82 }, DAGGER = { tip: 0.36 };
 /** Spitze und Richtung des verbogenen Eisens, damit es genau dort steckt, wo es eingedrungen ist. */
 const bent = (t: number) => { const b = Math.max(0, t - 0.35) ** 1.5 * 0.42; return new THREE.Vector3(b, 0.42 + t * 0.50 - b * 0.35, 0); };
 export const PILUM_BENT = (() => { const e = bent(1), d = e.clone().sub(bent(0.875)).normalize(); return { tip: e.clone().addScaledVector(d, 0.06), dir: d }; })();
@@ -94,6 +94,17 @@ function knifeSheath(m: Mats) {
   const g = new THREE.BoxGeometry(0.016, 0.30, 0.052, 1, 6, 2), p = g.attributes.position as THREE.BufferAttribute; for (let k = 0; k < p.count; k++) { const y = p.getY(k); if (y > 0.05) p.setZ(k, p.getZ(k) * (1 - ((y - 0.05) / 0.1) ** 2 * 0.75) - ((y - 0.05) / 0.1) ** 2 * 0.012); } g.translate(0, 0.205, 0); g.computeVertexNormals();
   return new Build().add(g, 'dull', A.knife, (_x, y, z) => [clampUV(0.28 + ((y - 0.055) / 0.3) * 0.71), clampUV(0.5 - z * 17)]).done(m);
 }
+/** Einschneidiges Schwert der Germanen: ein Messer, zur Waffe verlängert. In Gräbern der Zeit häufig. */
+function sax(m: Mats) {
+  const b = new Build();
+  b.add(leaf([[0.060, 0.0165], [0.12, 0.0175], [0.40, 0.0200], [0.52, 0.0170], [0.62, 0.0004]], 0.0038, -0.35), 'metal', A.blade, (_x, y, z) => [0.5 + z * 17, clampUV((y - 0.06) / 0.56)]);
+  b.add(lathe([[0, -0.085], [0.014, -0.082], [0.0165, -0.055], [0.0138, -0.01], [0.0150, 0.045], [0.0125, 0.062], [0, 0.063]]).scale(0.78, 1, 1.1), 'dull', A.knife, (_x, y, z) => [clampUV(0.02 + (y + 0.08) * 1.6), 0.42 + z * 12]);
+  return b.done(m);
+}
+function saxSheath(m: Mats) {
+  const g = new THREE.BoxGeometry(0.018, 0.57, 0.056, 1, 8, 2), p = g.attributes.position as THREE.BufferAttribute; for (let k = 0; k < p.count; k++) { const y = p.getY(k); if (y > 0.17) p.setZ(k, p.getZ(k) * (1 - ((y - 0.17) / 0.115) ** 2 * 0.75) - ((y - 0.17) / 0.115) ** 2 * 0.010); } g.translate(0, 0.345, 0); g.computeVertexNormals();
+  return new Build().add(g, 'dull', A.knife, (_x, y, z) => [clampUV(0.28 + ((y - 0.06) / 0.57) * 0.71), clampUV(0.5 - z * 16)]).done(m);
+}
 function tube(path: THREE.Vector3[], r: number, closed = true) { return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path, closed, 'catmullrom', 0.02), path.length * 2, r, 6, closed); }
 
 const SW = 0.325, SH = 0.525, SD = 0.125; // Scutum: halbe Breite, halbe Höhe, Wölbung
@@ -149,5 +160,26 @@ function oval(tex: THREE.Texture) {
 function standard(m: Mats, eagle: THREE.Object3D) {
   const b = new Build(); b.add(rod(0.0155, 0.0150, -1.08, 0.90, 12), 'dull', A.ash, wrap(-1.08, 0.90)); b.add(rod(0.007, 0.018, -1.12, -1.06, 8), 'metal', A.iron); const out = b.done(m); eagle.position.y = 0.885; out.add(eagle); return out;
 }
-export const gear = { pilum, spear, gladius, scabbard, knife, knifeSheath, scutum, hex, long, dagger, oval, standard };
-export const BLADES = { gladius: { make: gladius, tip: GLADIUS.tip, sheath: scabbard }, knife: { make: knife, tip: KNIFE.tip, sheath: knifeSheath }, long: { make: long, tip: LONG.tip, sheath: null }, dagger: { make: dagger, tip: DAGGER.tip, sheath: null } };
+/** Was nach einem Treffer im Schild bleibt. Spitze im Ursprung, der Rest zeigt nach −y. */
+function stub(m: Mats, kind: 'pilum' | 'spear') {
+  const b = new Build(); if (kind === 'spear') { b.add(rod(0.0125, 0.0125, -0.36, -0.15, 8), 'dull', A.pole, wrap(-1.02, 0.93)); splinters(b, -0.36, -1, 0.0125, A.pole); b.add(rod(0.0150, 0.0135, -0.23, -0.16, 10), 'dull', A.bind); b.add(rod(0.0135, 0.009, -0.16, -0.09, 8), 'metal', A.iron); return b.done(m); }
+  const pts = [0, 0.09, 0.17, 0.25, 0.32].map((y, k) => new THREE.Vector3(k > 1 ? (k - 1) ** 1.6 * 0.013 : 0, -y, 0)), e = pts[4]; b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.0066, 6), 'metal', A.iron); b.add(new THREE.BoxGeometry(0.034, 0.10, 0.034).rotateZ(0.5).translate(e.x + 0.022, e.y - 0.04, 0), 'dull', A.block); return b.done(m);
+}
+const ARROW = 0.74;
+/** Pfeil: Spitze im Ursprung, Federn bei −y. `snapped` = abgebrochen. */
+function arrow(m: Mats, snapped = false) {
+  const b = new Build(), end = snapped ? -0.24 : -ARROW; b.add(rod(0.0048, 0.0048, end, -0.05, 6), 'dull', A.pole, wrap(-1.02, 0.93)); b.add(leaf([[-0.062, 0.004], [-0.045, 0.0095], [0, 0.0003]], 0.0035), 'metal', A.iron); if (snapped) splinters(b, end, -1, 0.006, A.pole);
+  else for (let k = 0; k < 3; k++) { const f = new THREE.PlaneGeometry(0.026, 0.13, 1, 3), p = f.attributes.position as THREE.BufferAttribute; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) - Math.max(0, p.getX(i)) * 0.9); f.translate(0.016, end + 0.105, 0).rotateY((k * Math.PI * 2) / 3); f.computeVertexNormals(); b.add(f, 'dull', A.bind, (x, y) => [0.3 + x * 8, 0.3 + (y - end) * 2]); }
+  return b.done(m);
+}
+/** Bogen: Griff im Ursprung, Arme längs y, geschossen wird nach +z. Die Sehne rechnet `Archer` in jedem Bild neu. */
+function bowed(m: Mats, horn: boolean) {
+  const b = new Build(), H = horn ? 0.56 : 0.74, at = (u: number) => { const a = Math.abs(u), z = horn ? 0.10 * Math.sin(a * Math.PI) - 0.17 * a ** 2 + 0.11 * Math.max(0, a - 0.8) * 5 * 0.55 : -0.20 * a * a; return new THREE.Vector3(0, u * H, z); }, pts: THREE.Vector3[] = []; for (let k = -10; k <= 10; k++) pts.push(at(k / 10));
+  b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, horn ? 0.0125 : 0.0118, 7), 'dull', horn ? A.block : A.pole, (_x, y, _z, _u, v) => [0.2 + v * 0.6, 0.5 + y * 0.6]); b.add(rod(0.0175, 0.0175, -0.06, 0.06, 9), 'dull', A.bind); const o = b.done(m); o.userData = { top: at(1), low: at(-1) }; return o;
+}
+function quiver(m: Mats) {
+  const b = new Build(); b.add(new THREE.CylinderGeometry(0.052, 0.044, 0.50, 12, 1, true).translate(0, -0.05, 0), 'dull', A.sheath, (_x, y, _z, u) => [0.1 + u * 0.8, clampUV(0.4 - y)]); b.add(new THREE.CylinderGeometry(0.044, 0.044, 0.01, 12).translate(0, -0.30, 0), 'dull', A.sheath, () => [0.5, 0.5]); const o = b.done(m), a = arrow(m);
+  for (let k = 0; k < 6; k++) { const c = a.clone(); c.rotation.set(Math.PI + Math.sin(k * 3) * 0.05, k, Math.cos(k * 2) * 0.05); c.position.set(Math.cos(k * 1.9) * 0.022, -0.28, Math.sin(k * 1.9) * 0.022); o.add(c); } return o;
+}
+export const gear = { pilum, spear, gladius, scabbard, knife, knifeSheath, sax, saxSheath, scutum, hex, long, dagger, oval, standard, stub, arrow, bow: bowed, quiver };
+export const BLADES = { gladius: { make: gladius, tip: GLADIUS.tip, sheath: scabbard }, knife: { make: knife, tip: KNIFE.tip, sheath: knifeSheath }, sax: { make: sax, tip: SAX.tip, sheath: saxSheath }, long: { make: long, tip: LONG.tip, sheath: null }, dagger: { make: dagger, tip: DAGGER.tip, sheath: null } };

@@ -6,6 +6,7 @@ import type { Role } from './cast.ts';
 import { BLADES, gear, HEX, PILUM, SCUTUM, SPEAR, type Mats } from './gear.ts';
 import { Spring, Tracks } from './tracks.ts';
 import { bloodSkin, type BloodSkin } from './blood.ts';
+import { dress, scar, type Scar, type ScarKind } from './scars.ts';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 const E = (x: number, y: number, z: number) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ'));
@@ -27,9 +28,9 @@ export class Fighter {
   readonly blood: BloodSkin; readonly bladeBlood = { value: 0 }; readonly shieldBlood = { value: 0 }; private hipY = 1; private gone = 1;
   /** Punkt in der Welt, auf den die Waffenspitze gezogen wird, solange `lock` > 0. */
   target: ((u: number, v: number, depth: number) => THREE.Vector3) | null = null;
-  readonly man: Man; readonly clips: Clips;
+  readonly man: Man; readonly clips: Clips; private sax: boolean; private mats: Mats; scars: Scar[] = [];
   constructor(man: Man, m: Mats, clips: Clips, role: Role) {
-    const steel = BLADES[role.blade]; this.man = man; this.clips = clips;
+    const steel = BLADES[role.blade]; this.man = man; this.clips = clips; this.sax = role.blade === 'sax'; this.mats = m; this.poled = !!role.pole;
     this.root.add(man.group); this.blood = bloodSkin(man.mesh.material as THREE.MeshStandardMaterial);
     const r = man.kind === 'roman', make = r ? gear.pilum : gear.spear, own = bladeMats(m, this.bladeBlood), sm = shieldMats(m, this.shieldBlood);
     this.spear = { whole: make(m, 'whole'), head: make(m, 'head'), shaft: make(m, 'shaft') }; this.blade = steel.make(own); this.sheath = steel.sheath ? steel.sheath(m) : new THREE.Group(); this.shield = r ? gear.scutum(sm) : gear.hex(sm);
@@ -40,9 +41,15 @@ export class Fighter {
     this.weapon = 'spear'; this.shieldHeld = true; this.dead = 0; this.fade(1); this.blood.reset(); this.bladeBlood.value = this.shieldBlood.value = 0; this.target = null; this.kickAt = null; this.impaled = null; this.press = 0; this.off.set(0, 0, 0); this.run = this.runW = 0; this.reach = this.length.spear; this.deathClip = null; this.steps = 0;
     for (const s of Object.values(this.jolt)) s.x = s.v = 0; this.man.forget();
     this.man.group.add(this.spear.whole, this.blade, this.shield); this.spear.whole.visible = true; for (const g of [this.spear.head, this.spear.shaft]) g.removeFromParent();
-    this.shield.scale.setScalar(1); this.blade.scale.setScalar(1);
+    this.shield.scale.setScalar(1); this.blade.scale.setScalar(1); this.wear([]); this.stuck.length = 0;
     this.feet = [0, 1].map(() => ({ at: V(), yaw: 0, from: V(), to: V(), yaw0: 0, yaw1: 0, t: 1, dur: 0.3, air: false })) as [Foot, Foot]; this.vel.set(0, 0, 0); this.started = false;
   }
+  /** Trägt links ein Feldzeichen statt eines Schildes. */ readonly poled: boolean; /** Halbe Höhe des Schildes. */ get half() { return this.man.kind === 'roman' ? SCUTUM.h : HEX.h; }
+  /** Was gerade im Schild steckt und noch heraushängt. */
+  stuck: { o: THREE.Object3D; kind: ScarKind }[] = [];
+  /** Narben im Schild, aus früheren Kämpfen oder von eben. */
+  wear(l: Scar[]) { this.scars = [...l]; dress(this.shield, this.scars, this.mats); }
+  mark(kind: ScarKind, tip: THREE.Vector3, dir: THREE.Vector3) { this.wear([...this.scars, scar(this.shield, kind, tip, dir)]); }
   /** Mit weniger als der vollen Ausrüstung antreten. */
   equip(weapon: 'spear' | 'blade', shield: boolean) { if (weapon === 'blade') { this.spear.whole.removeFromParent(); this.weapon = 'blade'; this.reach = this.length.blade; } if (!shield) { this.shield.removeFromParent(); this.shieldHeld = false; } }
   private onGround = [true, true]; private started = false; private place: Place = () => ({ at: V(), yaw: 0 });
@@ -70,7 +77,7 @@ export class Fighter {
     for (const s of Object.values(j)) s.step(dt);
     const ahead = this.vel.x * Math.sin(this.yaw) + this.vel.z * Math.cos(this.yaw); const runTo = this.dead ? 0 : smooth(1.9, 2.8, ahead); this.runW = dt > 0 ? clamp(runTo, this.runW - dt * 6.5, this.runW + dt * 6.5) : runTo; // An- und Auslaufen braucht einen Moment
     this.run = (this.run + (dt * Math.max(0, ahead)) / this.sprint.span) % 1;
-    let landed = this.dead < 0.5 && this.runW < 0.5 && g('kick') < 0.1 ? this.stepFeet(t, dt) : false; man.group.position.set(at.x, 0, at.z); man.group.rotation.y = this.yaw; man.group.updateMatrixWorld();
+    let landed = this.dead < 0.5 && this.runW < 0.5 && g('kick') < 0.1 && g('rise') < 0.02 ? this.stepFeet(t, dt) : false; const rise = Math.max(0, g('rise')); man.group.position.set(at.x, rise, at.z); man.group.rotation.y = this.yaw; man.group.updateMatrixWorld();
     const inv = man.group.matrixWorld.clone().invert(), toLocal = (q: THREE.Vector3) => q.clone().applyMatrix4(inv), br = Math.sin(t * 2.6 + this.phase), sway = Math.sin(t * 1.1 + this.phase * 2), sway2 = Math.sin(t * 0.83 + this.phase);
     // Füße
     this.feet.forEach((f, n) => { const q = toLocal(f.at), u = clamp(f.t), lx = f.air ? (u < 0.55 ? 0.55 * Math.sin(Math.PI * Math.min(1, u / 0.55)) : -0.28 * Math.sin(Math.PI * ((u - 0.55) / 0.45))) : 0, back = q.z < -0.18 && !f.air ? clamp((-q.z - 0.18) * 1.5, 0, 0.5) : 0, pitch = lx + back; // hinterer Fuß steht auf dem Ballen
@@ -81,6 +88,8 @@ export class Fighter {
     let runHip = 0; if (this.runW > 0.01) { runHip = stride(this.sprint, this.run, this.runW, p);
       for (const n of [0, 1] as const) { const q = this.feet[n], f = p.foot[n], down = f.y < 0.15; if (this.runW <= 0.5) continue; if (down && !this.onGround[n]) landed = true; this.onGround[n] = down; // im Lauf führt der Zyklus, der Fuß merkt sich nur, wo er gerade ist
         if (this.runW < 0.999) continue; q.air = false; q.t = 1; const lift = Math.max(0, f.y - man.rest[man.i[n ? 'foR' : 'foL']].y); q.at.copy(f).setY(0).applyMatrix4(man.group.matrixWorld).setY(lift); q.yaw = this.yaw + (n ? -0.3 : 0.1); } }
+    // Im Sprung: Beine angezogen, gelandet wird dort, wo der Mann hinschaut
+    if (rise > 0.02) { const w = smooth(0.02, 0.22, rise), ank = man.rest[man.i.foL].y; p.foot[0].lerp(V(0.13, ank + 0.24, 0.24), w); p.foot[1].lerp(V(-0.14, ank + 0.30, -0.34), w); p.footQ[0].slerp(E(0.35, 0.1, 0), w); p.footQ[1].slerp(E(1.05, -0.2, 0), w); for (const n of [0, 1] as const) { const q = this.want(n, t), f = this.feet[n]; f.at.copy(q.at); f.yaw = q.yaw; f.air = false; f.t = 1; } }
     // Tritt oder Stampfer mit dem rechten Fuß
     const kick = clamp(g('kick')); if (kick > 0 && this.kickAt) { const T = toLocal(this.kickAt(g('ky'), g('kz'))), flat = g('kz') === 0 && T.y < 0.8 && Math.abs(g('ky')) > 0.01 || T.y < 0.62, e = kick * kick * (3 - 2 * kick); if (!flat) T.add(V(0, 0.03, -0.12)); else T.y += 0.10; T.z = Math.min(T.z, 1.0); p.foot[1].lerp(T, e); p.footQ[1].slerp(E(flat ? 0.05 : -1.15, 0, 0), e); p.toe[1] *= 1 - e; const W = this.want(1, t), b = this.feet[1], c = 1 - Math.exp(-dt * 16); b.at.lerp(W.at, c); b.yaw += (W.yaw - b.yaw) * c; b.air = false; b.t = 1; }
     // Rumpf: Hüfte führt, Brust folgt, Arme zuletzt
@@ -109,7 +118,7 @@ export class Fighter {
     const w = this.weapon === 'blade' ? this.blade : this.weapon === 'spear' ? this.spear.whole : this.weapon === 'stub' ? this.spear.shaft : null;
     if (w) { man.held(1, R.over > 0.5, a, q); w.position.copy(a); { const y = R.dir.clone(), z = V(0, 0, 1).applyQuaternion(q); z.addScaledVector(y, -z.dot(y)).normalize(); w.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z)); if (fall > 0) w.quaternion.slerp(q, smooth(0, 0.35, fall)); } }
     if (this.impaled) { const k = this.impaled; k.o.position.copy(k.p).applyQuaternion(man.q[k.bone]).add(man.pos[k.bone]); k.o.quaternion.copy(man.q[k.bone]).multiply(k.q); }
-    const pq = man.q[man.i.pelvis], hang = man.kind === 'roman' ? { p: V(-0.205, 0.985, 0.045), q: E(0.16, 0, 0.09) } : { p: V(-0.15, 1.075, 0.15), q: E(0.05, 0, -Math.PI / 2 - 0.10) };
+    const pq = man.q[man.i.pelvis], hang = man.kind === 'roman' ? { p: V(-0.205, 0.985, 0.045), q: E(0.16, 0, 0.09) } : this.sax ? { p: V(0.085, 1.045, 0.165), q: SAX_HANG.clone() } : { p: V(-0.15, 1.075, 0.15), q: E(0.05, 0, -Math.PI / 2 - 0.10) };
     man.point('pelvis', hang.p, this.sheath.position); this.sheath.quaternion.copy(pq).multiply(hang.q); if (man.kind === 'german') this.sheath.quaternion.multiply(E(0, Math.PI / 2, 0));
     if (this.weapon !== 'blade' && this.blade.parent === man.group) { const off = V(0, man.kind === 'roman' ? 0.0 : 0.0, 0).applyQuaternion(this.sheath.quaternion); this.blade.quaternion.copy(this.sheath.quaternion).multiply(man.kind === 'roman' ? E(0, 0, Math.PI) : new THREE.Quaternion()); this.blade.position.copy(this.sheath.position).add(off); if (man.kind === 'roman') this.blade.position.add(V(0, 0.14, 0).applyQuaternion(this.sheath.quaternion)); }
     man.group.updateMatrixWorld(true);
@@ -137,6 +146,8 @@ export class Fighter {
   shieldPoint(u: number, v: number, depth: number) { const s = this.man.kind === 'roman' ? SCUTUM : HEX, x = u * s.w, bow = this.man.kind === 'roman' ? 0.125 * u * u * 0.95 : x * x * 0.35; return V(x, v * s.h, (this.man.kind === 'roman' ? 0.08 : 0.055) - bow - depth).applyMatrix4(this.shield.matrixWorld); }
   bodyPoint(bone: string, rest: THREE.Vector3) { return this.man.point(bone, rest).applyMatrix4(this.man.group.matrixWorld); }
 }
+/** So hängt das germanische Schwert an der linken Hüfte: Griff nach vorn, Spitze nach hinten unten. */
+export const SAX_DIR = V(0.42, -0.56, -0.71).normalize(); const SAX_HANG = new THREE.Quaternion().setFromUnitVectors(UP, SAX_DIR);
 const HAND_TO_SHIELD = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 1, 0), V(-1, 0, 0), V(0, 0, 1))).invert();
 function tint(m: THREE.MeshStandardMaterial, amount: { value: number }, body: string) { const c = m.clone(); c.customProgramCacheKey = () => body; c.onBeforeCompile = (s) => { s.uniforms.uRed = amount; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vL; uniform float uRed; float hh(vec3 p){ return fract(sin(dot(floor(p), vec3(12.98,78.23,37.71))) * 43758.5); } float sn(vec3 p){ vec3 f = fract(p); f = f*f*(3.-2.*f); float a = mix(mix(mix(hh(p),hh(p+vec3(1,0,0)),f.x),mix(hh(p+vec3(0,1,0)),hh(p+vec3(1,1,0)),f.x),f.y),mix(mix(hh(p+vec3(0,0,1)),hh(p+vec3(1,0,1)),f.x),mix(hh(p+vec3(0,1,1)),hh(p+vec3(1,1,1)),f.x),f.y),f.z); return a; } float red;').replace('#include <map_fragment>', `#include <map_fragment>\n${body}\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13,.008,.006), red * .94);`).replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1. - red; roughnessFactor = mix(roughnessFactor, .22, red);'); }; return c; }
 const bladeMats = (m: Mats, a: { value: number }): Mats => ({ dull: m.dull, metal: tint(m.metal, a, 'red = smoothstep(.0, .12, vL.y - mix(.75, .10, uRed) + (sn(vL * vec3(90., 26., 90.)) - .5) * .22) * step(.001, uRed) * step(.08, vL.y);') });
