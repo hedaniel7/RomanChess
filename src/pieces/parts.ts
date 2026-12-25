@@ -28,7 +28,13 @@ export const IRON = material('#5d6266');
 export const HAIR = material('#9a6a36');
 export const BLOND = material('#c9a45c');
 
-// Beide
+// Han: schwarzer Lack und Zinnober
+export const LACQUER = material('#2c2a2f');
+export const LAMELLAR = material('#4f4c52'); // Panzer, heller als der Sockel, sonst verschwimmen beide
+export const CINNABAR = material('#c4452c');
+export const STEEL = material('#b4bcc0');
+
+// Alle
 export const SKIN = material('#d8a47c');
 export const WOOD = material('#7a5230');
 
@@ -83,6 +89,15 @@ export function shell(
   const twoSided = mat.clone();
   twoSided.side = THREE.DoubleSide; // auch die Innenseite zeichnen
   return place(geometry, twoSided, x, y, z);
+}
+
+// Flache Platte mit beliebigem Umriss (Punkte [x, y] der Reihe nach), z. B. ein Schild.
+// Die Vorderseite zeigt nach −z und liegt bei z, die Platte reicht um `depth` nach hinten.
+export function plate(
+  mat: THREE.Material, outline: [number, number][], depth: number, x: number, y: number, z: number,
+): THREE.Mesh {
+  const shape = new THREE.Shape(outline.map(([px, py]) => new THREE.Vector2(px, py)));
+  return place(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }), mat, x, y, z);
 }
 
 // Sockel, auf dem jede Figur steht wie eine Statue. Oberkante bei y = 0.08.

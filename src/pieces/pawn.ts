@@ -2,12 +2,14 @@
 // Schulter (gut 60 % der Figur), Kopf, Helm und Speerspitze ragen darüber. Er ist 0,9 Feld breit,
 // damit die Bauernreihe fast wie eine geschlossene Schildmauer wirkt.
 // Germanen: Krieger mit Rundschild, Fellumhang und schräg gehaltenem Speer.
+// Han: Fußsoldat mit Ji (Hellebarde) und Doppelbogenschild, nach den Grabsoldaten von Yangling und
+// Yangjiawan (2. Jh. v. Chr.). Noch nicht im Spiel, erst zur Ansicht.
 
 import * as THREE from 'three';
 import type { Color } from '../rules.ts';
 import {
-  BROWN, DARK_BROWN, DARK_RED, FUR, GOLD, GREEN, HAIR, IRON, OCHRE, RED, SKIN, WOOD,
-  ball, base, box, cylinder, dome, lump, shell,
+  BROWN, CINNABAR, DARK_BROWN, DARK_RED, FUR, GOLD, GREEN, HAIR, IRON, LACQUER, LAMELLAR, OCHRE, RED, SKIN, STEEL, WOOD,
+  ball, base, box, cylinder, dome, lump, plate, ring, shell,
 } from './parts.ts';
 
 export function pawn(color: Color): THREE.Object3D {
@@ -67,4 +69,87 @@ function warrior(): THREE.Object3D {
     shield,
     spear,
   );
+}
+
+// Schwarze, nach hinten ansteigende Kappe (wubian) über rotem Kopftuch, kurzer Lamellenpanzer mit
+// Schulterstücken über rotem Rock, rote Wadenwickel. Eisenhelme gab es, aber die Vorbilder aus Yangling
+// und Yangjiawan tragen Tuch und Kappe.
+export function hanSoldier(): THREE.Object3D {
+  const cap = plate(LACQUER, [[0.08, 0], [0.06, 0.03], [-0.08, 0.1], [-0.125, 0.08], [-0.095, -0.05], [-0.03, 0]],
+    0.14, -0.07, 0.825, 0); // Umriss von der Seite, x zeigt nach vorne
+  cap.rotation.y = Math.PI / 2;
+
+  const soldier = new THREE.Group().add(
+    base(LACQUER),
+    ring(CINNABAR, 0.3, 0.008, 0, 0.08, 0), // roter Streifen wie auf Lackschalen
+    cylinder(CINNABAR, 0.13, 0.175, 0.17, 0, 0.315, 0), // Rock
+    ball(SKIN, 0.08, 0, 0.775, 0), // Kopf
+    cylinder(CINNABAR, 0.083, 0.086, 0.036, 0, 0.805, 0), // Kopftuch
+    cap,
+    box(CINNABAR, 0.05, 0.05, 0.13, 0.19, 0.5, -0.03), // Unterarm mit dem Ji
+    ball(SKIN, 0.036, 0.2, 0.5, -0.1),
+  );
+  for (const side of [-1, 1]) {
+    const shoulder = cylinder(LAMELLAR, 0.05, 0.08, 0.16, side * 0.145, 0.605, 0, 7);
+    shoulder.rotation.z = side * 0.4;
+    soldier.add(
+      box(CINNABAR, 0.055, 0.16, 0.06, side * 0.055, 0.17, 0), // Wadenwickel
+      box(LACQUER, 0.06, 0.035, 0.11, side * 0.055, 0.097, -0.02), // Schuh
+      shoulder,
+    );
+  }
+  // Panzer aus vier Reihen Lamellen; jede Reihe steht unten über die nächste hinaus.
+  for (let row = 0; row < 4; row++) {
+    const y = 0.655 - row * 0.08;
+    const edge = 0.145 + row * 0.01;
+    soldier.add(
+      cylinder(LAMELLAR, edge - 0.04, edge, 0.08, 0, y, 0),
+      cylinder(LACQUER, edge, edge, 0.012, 0, y - 0.04, 0), // dunkle Unterkante trennt die Reihen
+    );
+  }
+  const weapon = ji();
+  weapon.position.set(0.2, 0, -0.1);
+  const shield = doubleArcShield();
+  shield.position.set(-0.08, 0.42, -0.23);
+  shield.rotation.x = 0.15; // lehnt leicht an, so sieht man ihn auch von schräg oben
+  return soldier.add(weapon, shield);
+}
+
+// Ji: Stoßklinge und Seitenklinge im rechten Winkel, von vorne gesehen wie das Zeichen 卜.
+function ji(): THREE.Object3D {
+  const side = cylinder(STEEL, 0, 0.026, 0.17, -0.085, 0.965, 0, 4);
+  side.rotation.z = Math.PI / 2 - 0.12; // Spitze zeigt zur Seite und leicht nach oben
+  return new THREE.Group().add(
+    cylinder(WOOD, 0.015, 0.015, 0.87, 0, 0.515, 0, 6),
+    cylinder(OCHRE, 0.024, 0.024, 0.05, 0, 0.935, 0, 6), // Bronzekappe, hält die Klinge am Schaft
+    cylinder(STEEL, 0, 0.028, 0.25, 0, 1.075, 0, 4),
+    side,
+  );
+}
+
+// Doppelbogenschild: oben eine Spitze, runde Schultern, Taille, unten gerade; doppelt so hoch wie breit.
+// Rot mit schwarzem Rand und schwarzen Rauten. In der Mitte geknickt, der Grat zeigt nach vorne.
+function doubleArcShield(): THREE.Object3D {
+  // Rechte Hälfte des Umrisses; x beginnt knapp unter 0, damit sich beide Hälften am Grat treffen.
+  const outline: [number, number][] = [
+    [-0.006, 0.24], [0.028, 0.23], [0.048, 0.192], [0.09, 0.185], [0.118, 0.158], [0.122, 0.115], [0.104, 0.07],
+    [0.095, 0.035], [0.104, 0], [0.126, -0.045], [0.13, -0.1], [0.13, -0.24], [-0.006, -0.24],
+  ];
+  const diamond = (w: number, h: number): [number, number][] => [[-0.006, h], [w, 0], [-0.006, -h]];
+  const inset = outline.map(([x, y]): [number, number] => [x > 0 ? x * 0.84 : x, y * 0.89]);
+  const shield = new THREE.Group();
+  for (const side of [-1, 1]) {
+    const layer = (mat: THREE.Material, half: [number, number][], y: number, z: number) =>
+      plate(mat, half.map(([hx, hy]): [number, number] => [side * hx, hy]), 0.02, 0, y, z);
+    const wing = new THREE.Group().add(
+      layer(LACQUER, outline, 0, 0), // Rand
+      layer(CINNABAR, inset, 0, -0.006),
+      layer(LACQUER, diamond(0.075, 0.09), -0.09, -0.012), // große Raute
+      layer(CINNABAR, diamond(0.036, 0.043), -0.09, -0.018),
+      layer(LACQUER, diamond(0.05, 0.05), 0.1, -0.012), // kleine Raute
+    );
+    wing.rotation.y = -side * 0.3; // Außenkante nach hinten
+    shield.add(wing);
+  }
+  return shield;
 }
