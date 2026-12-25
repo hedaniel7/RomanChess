@@ -59,6 +59,7 @@ async function start() {
     if (move.promotion) field.crown(move.to); history.push(next); refresh(); if (status(next.pos) === 'checkmate' && length !== 'off') { if (!skipping) await field.surrender(next.pos.turn === 'w' ? 'roman' : 'german'); }
   }
 
+  let plan: Partial<Choice> | null = null; // nur zum Prüfen: Vorgaben für den nächsten Kampf
   let acting = false, skipping = false; // eine Szene läuft; Überspringen spult vor
 
   // ---------- Kampf ----------
@@ -70,7 +71,7 @@ async function start() {
     gaze.copy(a).add(b).multiplyScalar(0.5); mine.foe = b; foe.foe = a; if (close) await Promise.all([th.fetchHeroes(), dip(1, 0.22)]); else await field.wait(0.06); // Angriff heißt Angriff
     const { R, G } = th.cast(rs.who, gs.who, close), planted = [rs.plant(), gs.plant()].filter((o) => o !== null); for (const o of planted) scene.add(o);
     th.sweep(); stage.board.blood.dry(); R.reset(); G.reset(); mine.group.visible = foe.group.visible = false; R.wear(rs.scars); G.wear(gs.scars); R.blood.take(rs.blood); G.blood.take(gs.blood); // wer schon blutig war, bleibt es
-    const fight = new Fight(R, G, th.world, gaze.clone(), Math.atan2(g.x - r.x, g.z - r.z), { winner, seed: Math.random(), length: length === 'off' ? 'short' : length === 'mixed' ? undefined : length, start: r.distanceTo(g) / 2, arms: { roman: rs.fighting, german: gs.fighting } }); fight.update(0, 0); fight.update(0, 0);
+    const fight = new Fight(R, G, th.world, gaze.clone(), Math.atan2(g.x - r.x, g.z - r.z), { winner, seed: Math.random(), length: length === 'off' ? 'short' : length === 'mixed' ? undefined : length, start: r.distanceTo(g) / 2, arms: { roman: rs.fighting, german: gs.fighting }, ...plan }); plan = null; fight.update(0, 0); fight.update(0, 0);
     if (close) { home.at.copy(camera.position); home.target.copy(controls.target); const o = camera.position.clone().sub(controls.target); mode('fight'); cam.start(fight, Math.atan2(-o.z, o.x)); }
     const over = new Promise<void>((done) => { duel = { R, G, planted, fight, move, winner, near: close, t: 0, leave: 0, there: 0, skip: false, hidden: new Set(), done }; }); document.body.dataset.duel = 'on'; if (close) await dip(0, 0.3); await over; if (close) await dip(1, 0.22);
     const d = duel!; duel = null; delete document.body.dataset.duel; if (d.t < fight.hit + 1.2) field.stain(b); field.settle(move, d.t < fight.hit ? mine.arms : fight.spoils, d.t < fight.hit ? undefined : fight.keepsakes); field.soldier(move.to)!.blood.take((winner === 'roman' ? R : G).blood);
@@ -140,7 +141,7 @@ async function start() {
   let fresh = false; addEventListener('resize', () => { if (still) size(); else fresh = true; }); controls.target.set(0, 0, 0); camera.position.setFromSphericalCoords(fit, VIEWS.standard.polar, 0); size(); newGame(new URLSearchParams(location.search).get('fen') ?? START); // ?fen=… beginnt mit einer bestimmten Stellung, zum Prüfen
   if (still) {
     renderer.setPixelRatio(devicePixelRatio); size(); let now = 0; const breathe = () => new Promise<void>((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
-    Object.assign(window, { field, th, camera, controls, center, legalMoves, state: () => ({ busy, acting, duel: duel && { t: duel.t, length: duel.fight.length, hit: duel.fight.hit, story: duel.fight.story.join(' ') }, pos: current(), moves: history.map((h) => h.san), over: over() }), tap, at, undo, newGame, setLength, setNear, view: show, size, skip: () => { if (duel) duel.skip = true; else if (acting) skipping = true; }, force: (n: string | null) => { field.hand.next = n; },
+    Object.assign(window, { field, th, camera, controls, center, legalMoves, state: () => ({ busy, acting, duel: duel && { t: duel.t, length: duel.fight.length, hit: duel.fight.hit, story: duel.fight.story.join(' ') }, pos: current(), moves: history.map((h) => h.san), over: over() }), tap, at, undo, newGame, setLength, setNear, view: show, size, skip: () => { if (duel) duel.skip = true; else if (acting) skipping = true; }, force: (n: string | null) => { field.hand.next = n; }, script: (c: Partial<Choice>) => { plan = c; },
       async run(s: number, h = 1 / 30, until?: () => boolean) { for (let k = 0; k * h < s; k++) { now += h * 1000; frame(h, now, false); await breathe(); if (until?.()) break; } }, draw: () => frame(0, now, true), info: () => ({ ...renderer.info.render, ...renderer.info.memory }), cost(n: number) { const a = performance.now(); for (let k = 0; k < n; k++) { now += 16; frame(1 / 60, now, false); } return (performance.now() - a) / n; }, ready: true });
     $('load').classList.add('away'); return;
   }
