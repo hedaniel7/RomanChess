@@ -122,6 +122,13 @@ Qualität habe ich nicht selbst getestet. Typische Schwächen von KI-Figuren (ä
 - **Last:** rund 320.000 Dreiecke und 135 Zeichenaufrufe pro Bild, 0,3 ms Rechenzeit ohne Zeichnen (gemessen im Prüf-Browser, nicht auf dem iPad).
 - **Lizenz:** Modelle aus dem kostenlosen Meshy-Plan stehen unter CC BY 4.0. Meshy muss genannt werden, auch wenn das Spiel einmal verkauft wird. Die Zeile steht auf der Kampfseite. ([Meshy-Hilfe](https://help.meshy.ai/en/articles/9992001-can-i-use-my-generated-assets-for-commercial-projects))
 
+## Nachtrag 2026-12-25, nachts: freie Kämpfe
+
+- **Kampfbuch statt Drehbuch.** Angriff und Antwort sind getrennt beschrieben und lassen sich frei kombinieren. Reiner Zufall oder eine gelernte Körpersteuerung sähe schlechter aus und wäre auf dem iPhone schwer zu bändigen.
+- **Der Sieger steht vorher fest**, weil im Schach gewinnt, wer schlägt. Der Weg dahin ist frei.
+- **Länge:** gut 40 % kurz, der Rest mittel oder lang. Gemessen über 120 Kämpfe: 6 bis 20 Sekunden, Mitte 10,5 (mit Sturz und Sieger), Todesstich nach etwa 7.
+- **Gegen das Durchdringen** weicht der Schild dem eigenen Arm, der Waffe und dem Knie aus, und zwei Schilde schieben sich nie ineinander.
+
 ## Quellen
 
 1. Engine: [Babylon.js 9.0](https://blogs.windows.com/windowsdeveloper/2026/03/26/announcing-babylon-js-9-0) · [PlayCanvas ohne Editor](https://developer.playcanvas.com/user-manual/engine/standalone/) · [Unity Personal](https://unity.com/products/unity-personal) · [Unity Splash-Screen 2024](https://wccftech.com/unity-to-cap-runtime-fee-to-4-of-revenue-over-1m-users-will-self-report-figures/) · [Godot iOS-Export per Action](https://awesome.ecosyste.ms/projects/github.com%2Fdulvui%2Fgodot4-ios-export) · [Godot-Web auf iOS: Kontextverlust](https://forum.godotengine.org/t/webgl-context-loss-and-app-crash-in-godot-4-3-exported-web-on-ios-browsers/81024)

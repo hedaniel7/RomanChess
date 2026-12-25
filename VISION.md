@@ -17,27 +17,40 @@ _Captured 2026-10-10 from Daniel's voice note. An earlier attempt was an empty G
 - The "pawn = whole legion" idea stays in the background only, maybe as a later skin or mode.
 - Target devices: iPhone and iPad first (Daniel has an iPhone 14), later everything. Daniel has no Mac, only Ubuntu 22.04, so browser first; App Store later via a cloud Mac build.
 
-## Start here next time (status 2026-12-25, evening)
+## Start here next time (status 2026-12-25, night)
 
-**Where we are.** The first real fight exists. Roman pawn against Germanic pawn, both men made by Meshy from Daniel's drawings, everything else in code: spears, the pilum sticks in the shield, bends and breaks, the sword comes out, the spear is cut through, the knife, the kill, blood that stays on the slabs. Every run is mixed differently (openings, scratches, winner, way of falling). Open the page "Roman Chess: ein Kampf", or run `npm run dev` and open `/battle.html`.
+**Where we are.** The fights are free now. Each man picks his action from a fight book, the other one picks his answer. Distance, weapon, shield, tiredness and wounds decide what is likely. In 120 simulated fights there were 115 different ones. Only the winner is fixed, because in chess whoever captures wins. Open the page "Roman Chess: ein Kampf", or run `npm run dev` and open `/battle.html`.
 
-**Decide this first:** does the fight convince Daniel on his iPad? Two questions: does it feel like a real fight, and what does the counter in the top left corner say after a few minutes (pictures per second, sharpness)?
+**Daniel's feedback on the first fight, and what happened to it**
 
-**Known weak spots**
-
-- When a Roman raises his arm far above the shoulder, the shoulder plates crumple. The fight avoids that pose.
-- Hands and faces do not move by themselves: no open mouth, no blinking.
-- The German has no fur cloak yet, and all men of one side share one face.
-- Forest and meadow are simple.
-- The fights are not connected to the chess rules yet.
+- "More creative, every fight new." Done: the fight book.
+- "He throws the spear, the other one parries, he runs at him and stabs. Or the spear just hits, and that's it." Done, both.
+- "A pawn can die a normal death by spear." Done: about 40 % of the fights are short.
+- Hands and wrists looked wrong. Every finger moves on its own now, the wrist has natural limits.
+- Arms went through shields. The shield gives way to the man's own arm, weapon and knee now.
+- The tap that broke the spear was not believable. Now it takes a full blow with the middle of the blade, or a stamp with the foot.
+- Meshes look low quality in places. Open, that is the next step.
+- Faces are always serious. Open, can wait.
+- Board and surroundings are simple. Open, comes after the men.
 
 **Next steps, in this order**
 
-1. Collect Daniel's notes on the fight and fix those.
-2. Only then: connect the fight to a real pawn capture in the game, with a way to skip it.
-3. Then the next piece. Each new man needs one Meshy model (front picture is enough, `Meshy 6 Lite`, FBX or GLB); `tools/men/build.sh` turns it into a painted, movable soldier.
+1. Finer men from the models we already have: the fighters use about 30,000 of the 160,000 triangles Meshy delivered. Daniel's iPhone showed 49 to 55 pictures per second, so there is some room.
+2. If faces and hands still look cheap then: one month of Meshy Pro (about $20, Daniel agrees), or a better tool. Compare first, then make all figures in one go.
+3. Connect the fight to a real pawn capture in the game, with a way to skip it.
 
-**How it is built.** `src/battle/`: `fight.ts` holds the scenes as plain data and is the place to add new moves, `fighter.ts` turns them into a posture with footwork, `man.ts` moves the bones, `gear.ts` builds weapons and shields, `blood.ts`, `stage.ts`, `ranks.ts`. `tools/men/` makes the soldiers from Meshy model plus drawing.
+**Ideas for the fight book** (add one line each, Claude builds them): `src/battle/book.ts` holds postures and attacks as numbers, `fight.ts` the special scenes.
+
+- In: spear thrusts high, middle, low, from below and over the shoulder; throw; charge; shield bash; kick; sword thrust, stab over the rim, cut, backhand, cut at the leg; feint; circling. Answers: block, push aside, step back, sidestep, parry, get scratched, pilum breaks in the shield, spear chopped through, spear stamped to pieces, shield thrown away.
+- Endings: spear over the rim, spear in the belly, thrown spear, charge, sword in the belly, hook the shield and stab, two cuts, forced to the knees.
+- Not in yet: wrestling, fighting on the ground, a man who runs away, helmet knocked off, two against one.
+
+**Known weak spots**
+
+- When a Roman raises his arm far above the shoulder, the shoulder plates crumple a little.
+- No open mouth, no blinking. No fur cloak yet. All men of one side share one face.
+
+**How it is built.** `src/battle/`: `book.ts` and `fight.ts` decide and choreograph, `fighter.ts` turns that into a posture with footwork, `man.ts` moves the bones, `gear.ts` builds weapons and shields, plus `blood.ts`, `stage.ts`, `ranks.ts`. `tools/men/build.sh` makes the soldiers from Meshy model plus drawing.
 
 ## Update 2026-12-25 (Daniel): real battle
 

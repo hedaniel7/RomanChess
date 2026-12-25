@@ -32,7 +32,11 @@ export function makeRanks(files: { roman: THREE.Group; german: THREE.Group }, m:
     /** Pro Bild nur ein paar Männer neu rechnen, das genügt für ruhiges Stehen. */
     tick(t: number, focus: THREE.Vector3, every = false) { if (every) { for (const o of all) { for (let k = 0; k < 30; k++) o.look += 0; place(o, t, focus); } return; } for (let k = 0; k < 6; k++) place(all[turn++ % all.length], t, focus); },
     /** Wer die Sicht auf den Kampf verstellt, tritt aus dem Bild. */
-    clear(eye: THREE.Vector3, focus: THREE.Vector3) { const d = focus.clone().sub(eye).setY(0), L = d.length(); d.divideScalar(L || 1); for (const o of all) { const r = o.man.group.position.clone().sub(eye).setY(0), a = r.dot(d), side = Math.abs(r.x * d.z - r.z * d.x), low = eye.y < 2.6; o.hide = a > 0 && a < L - 1.6 && low && side < 0.55 + a * 0.10 || r.length() < 1.3; o.man.group.visible = !o.gone && !o.hide; } },
+    clear(eye: THREE.Vector3, focus: THREE.Vector3) {
+      const d = focus.clone().sub(eye).setY(0), L = d.length(); d.divideScalar(L || 1);
+      for (const o of all) { const r = o.man.group.position.clone().sub(eye).setY(0), a = r.dot(d), side = Math.abs(r.x * d.z - r.z * d.x), sight = eye.y + (0.7 - eye.y) * (a / L); // Höhe der Blicklinie zu den Beinen der Kämpfer
+        const wide = 0.75 + (o.hide ? 0.12 : 0) + 1.25 * (a / L); o.hide = (a > 0 && a < L - 1.3 && sight < 2.0 && side < wide) || r.length() < 1.3; o.man.group.visible = !o.gone && !o.hide; }
+    },
     /** Wer gerade kämpft, fehlt in der Reihe. */
     absent(kind: 'roman' | 'german', col: number) { for (const o of all) if (o.man.kind === kind) { o.gone = o.col === col; o.man.group.visible = !o.gone; } },
   };

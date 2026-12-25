@@ -6,6 +6,9 @@ type V3 = THREE.Vector3; type Q4 = THREE.Quaternion;
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+/** Finger: Name, Krümmung in lockerer Hand, Anteil an der Faust */
+const FINGERS: [string, number, number][] = [['ind', 0.08, 0.96], ['mid', 0.18, 1], ['rin', 0.27, 1.02], ['lit', 0.34, 1.06]];
+const THUMB = { roman: [-0.25, 0.20, 0.1, -0.75], german: [-0.30, 0.30, 0.1, -0.85] };
 const S = ['L', 'R'] as const, ID = new THREE.Quaternion();
 
 /** Griff einer Hand: Punkt, Richtung des Schafts (Daumenseite), Ellbogenrichtung. `over` = Daumen zeigt vom Ziel weg (Speer über der Schulter). */
@@ -73,15 +76,23 @@ export class Man {
       const reach = smooth(0.35, 0.62, to.length()), sg = n ? -1 : 1; // hochziehen, vorschieben
       q[cl].copy(p.chestQ).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -sg * local.z * 0.30 * reach, sg * clamp(local.y + 0.35, -0.1, 1.2) * 0.34, 'YXZ')));
       this.child('clav' + s, 'up' + s);
-      const dir = h.dir.clone().normalize(), thumb = h.over > 0.5 ? dir.clone().negate() : dir, wrist = h.at.clone(), hr = this.rest[i['hand' + s]], k0 = this.rest[i['fin1' + s]].clone().sub(hr), g0 = this.gripRest[n].clone().sub(hr), hq = q[i['hand' + s]];
-      for (let r = 0; r < 4; r++) {
-        this.limb('up' + s, 'lo' + s, 'hand' + s, wrist, h.elbow, v(0, 0, -1));
-        const f = this.pos[i['hand' + s]].clone().sub(this.pos[i['lo' + s]]).normalize(), side = f.clone().addScaledVector(thumb, -f.dot(thumb)); if (side.lengthSq() < 0.02) side.addScaledVector(h.elbow, 0.2); side.normalize();
-        const cant = clamp(Math.asin(clamp(f.dot(thumb), -1, 1)) * 0.75, -0.62, 0.62), kd = side.clone().multiplyScalar(Math.cos(cant)).addScaledVector(thumb, Math.sin(cant)), td = thumb.clone().multiplyScalar(Math.cos(cant)).addScaledVector(side, -Math.sin(cant));
-        frame(k0, v(0, 0, 1), kd, td, hq); wrist.copy(h.at).sub(g0.clone().applyQuaternion(hq));
-      }
+      const dir = h.dir.clone().normalize(), thumb = h.over > 0.5 ? dir.clone().negate() : dir, hr = this.rest[i['hand' + s]], g0 = this.gripRest[n].clone().sub(hr), hq = q[i['hand' + s]], lo = i['lo' + s], hi = i['hand' + s];
+      // Ellbogen ein Stück um die Achse Schulter–Hand schwenken, bis das Handgelenk entspannt ist; dann die Hand so wenig wie möglich gegen den Unterarm drehen
+      const grip = (pole: V3) => { const wrist = h.at.clone().sub(g0.clone().applyQuaternion(this.handGuess[n])); let bend = 0; for (let r = 0; r < 3; r++) { this.limb('up' + s, 'lo' + s, 'hand' + s, wrist, pole, v(0, 0, -1)); bend = this.wrist(q[lo], pos[hi].clone().sub(pos[lo]).normalize(), thumb, n, hq); wrist.copy(h.at).sub(g0.clone().applyQuaternion(hq)); } return bend; };
+      const axis = h.at.clone().sub(this.pos[i['up' + s]]).normalize(); let sum = 0, best = 0; for (const a of [-0.75, -0.4, 0, 0.4, 0.75]) { const w = Math.exp(-(grip(h.elbow.clone().applyAxisAngle(axis, a)) + a * a * 0.55) * 6); sum += w; best += w * a; }
+      grip(h.elbow.clone().applyAxisAngle(axis, best / sum)); this.handGuess[n].copy(hq);
     });
     return this;
+  }
+  private handGuess: [Q4, Q4] = [new THREE.Quaternion(), new THREE.Quaternion()];
+  /** Hand an den Schaft legen. Drehung um den Unterarm ist billig (Elle/Speiche), Knicken im Handgelenk teuer; der Schaft darf schräg in der Faust liegen. Gibt zurück, wie unbequem es ist. */
+  private wrist(lo: Q4, f: V3, thumb: V3, n: number, out: Q4) {
+    const t0 = v(0, 0, 1).applyQuaternion(lo); t0.addScaledVector(f, -t0.dot(f)).normalize(); const al = clamp(thumb.dot(f), -1, 1), side = thumb.clone().addScaledVector(f, -al), len = side.length();
+    const want = side.addScaledVector(t0, 0.6 * smooth(0.5, 0.05, len)).normalize(); let twist = Math.atan2(f.dot(t0.clone().cross(want)), t0.dot(want)); const raw = twist, inward = n ? 1 : -1; // einwärts drehen geht weiter als auswärts
+    twist = clamp(twist * inward, -1.15, 1.75) * inward; const tq = new THREE.Quaternion().setFromAxisAngle(f, twist), t1 = t0.clone().applyQuaternion(tq);
+    // Rest: so weit knicken, wie nötig ist, nachdem der Schaft bis zu 35 Grad schräg liegen darf
+    const ang = Math.acos(clamp(t1.dot(thumb), -1, 1)), need = Math.max(0, ang - 0.62), bend = Math.min(need, 0.75), ax = t1.clone().cross(thumb); if (ax.lengthSq() < 1e-8) ax.copy(f); ax.normalize();
+    out.copy(lo).premultiply(tq).premultiply(new THREE.Quaternion().setFromAxisAngle(ax, bend)); return bend * bend * 1.3 + 3 * Math.max(0, need - 0.75) + (raw - twist) ** 2 * 0.8 + Math.max(0, Math.abs(twist) - 0.9) ** 2 * 0.35;
   }
   private trunk() { this.child('pelvis', 'spine1'); this.child('spine1', 'spine2'); this.child('spine2', 'spine3'); this.child('spine3', 'neck'); this.child('neck', 'head'); }
   /** Fertige Bewegung mit Gewicht w über die aktuelle Haltung legen. `turn`/`at` setzen sie an Ort und Richtung des Mannes. */
@@ -101,9 +112,9 @@ export class Man {
       t.copy(lo).invert().multiply(ha); const d = t.x * ax.x + t.y * ax.y + t.z * ax.z; let an = 2 * Math.atan2(d, t.w); if (an > Math.PI) an -= 2 * Math.PI; if (an < -Math.PI) an += 2 * Math.PI;
       q[tw].copy(lo).multiply(t.setFromAxisAngle(ax, an * 0.55)); this.child('lo' + s, 'tw' + s);
       this.child('fo' + s, 'ba' + s); const sg = n ? 1 : -1, g = grip[n];
-      const c1 = this.kind === 'roman' ? 0.75 : 0.70, c2 = this.kind === 'roman' ? 0.52 : 0.85;
-      q[i['fin1' + s]].copy(ha).multiply(t.setFromAxisAngle(v(0, 0, 1), sg * g * c1)); this.child('hand' + s, 'fin1' + s); q[i['fin2' + s]].copy(q[i['fin1' + s]]).multiply(t.setFromAxisAngle(v(0, 0, 1), sg * g * c2)); this.child('fin1' + s, 'fin2' + s);
-      q[i['thu' + s]].copy(ha).multiply(t.setFromEuler(new THREE.Euler(g * 0.25, 0, -sg * g * (this.kind === 'roman' ? 0.55 : 0.12)))); this.child('hand' + s, 'thu' + s);
+      const R = this.kind === 'roman', c1 = R ? 0.75 : 0.70, c2 = R ? 0.52 : 0.85;
+      FINGERS.forEach(([f, loose, tight]) => { const a1 = g * c1 * tight + (1 - g) * loose, a2 = g * c2 * tight + (1 - g) * loose * 1.3; q[i[f + '1' + s]].copy(ha).multiply(t.setFromAxisAngle(v(0, 0, 1), sg * a1)); this.child('hand' + s, f + '1' + s); q[i[f + '2' + s]].copy(q[i[f + '1' + s]]).multiply(t.setFromAxisAngle(v(0, 0, 1), sg * a2)); this.child(f + '1' + s, f + '2' + s); });
+      q[i['thu' + s]].copy(ha).multiply(t.setFromEuler(new THREE.Euler(g * THUMB[this.kind][0], 0, sg * g * THUMB[this.kind][1]))); this.child('hand' + s, 'thu' + s); q[i['thu2' + s]].copy(q[i['thu' + s]]).multiply(t.setFromEuler(new THREE.Euler(g * THUMB[this.kind][2], 0, sg * g * THUMB[this.kind][3]))); this.child('thu' + s, 'thu2' + s);
       // Schulterplatten: starr, jede dreht nur einen Teil mit
       const ch = q[i.spine3], arm = ch.clone().invert().multiply(q[i['up' + s]]), turn = 2 * Math.acos(clamp(Math.abs(arm.w))), cap = turn > 1.5 ? 1.5 / turn : 1;
       [0.14, 0.34, 0.54, 0.74].forEach((f, k) => { const b = i[`lam${k + 2}${s}`]; q[b].copy(ch).multiply(t.copy(ID).slerp(arm, f * cap)); pos[b].copy(pos[i['up' + s]]); });
@@ -120,7 +131,7 @@ export class Man {
   /** Lage eines gehaltenen Gegenstands (Schaft = +y, Klinge zeigt zu den Knöcheln = +z) im Raum des Mannes. */
   held(n: 0 | 1, over: boolean, at: V3, quat: Q4) {
     const s = S[n], ha = this.q[this.i['hand' + s]], p = this.pos[this.i['hand' + s]]; at.copy(this.gripRest[n]).sub(this.rest[this.i['hand' + s]]).applyQuaternion(ha).add(p);
-    const k0 = this.rest[this.i['fin1' + s]].clone().sub(this.rest[this.i['hand' + s]]).applyQuaternion(ha), y = v(0, 0, over ? -1 : 1).applyQuaternion(ha), z = k0.addScaledVector(y, -k0.dot(y)).normalize(); M.makeBasis(y.clone().cross(z), y, z); quat.setFromRotationMatrix(M);
+    const k0 = this.tips['kno' + s].clone().sub(this.rest[this.i['hand' + s]]).applyQuaternion(ha), y = v(0, 0, over ? -1 : 1).applyQuaternion(ha), z = k0.addScaledVector(y, -k0.dot(y)).normalize(); M.makeBasis(y.clone().cross(z), y, z); quat.setFromRotationMatrix(M);
   }
   /** Punkt am Körper (Ruhelage) → jetzt, im Raum des Mannes. */
   point(bone: string, restPoint: V3, out = v()) { const b = this.i[bone]; return out.copy(restPoint).sub(this.rest[b]).applyQuaternion(this.q[b]).add(this.pos[b]); }

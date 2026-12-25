@@ -1,6 +1,6 @@
 // Ein Kämpfer: Mann + Ausrüstung + Fußarbeit. Bekommt Spuren mit Zielwerten und macht daraus in jedem Bild eine Haltung.
 import * as THREE from 'three';
-import { clamp, Man, newPose, type Clips } from './man.ts';
+import { clamp, Man, newPose, smooth, type Clips } from './man.ts';
 import { gear, GLADIUS, HEX, KNIFE, PILUM, SCUTUM, SPEAR, type Mats } from './gear.ts';
 import { Spring, Tracks } from './tracks.ts';
 import { bloodSkin, type BloodSkin } from './blood.ts';
@@ -19,7 +19,10 @@ export class Fighter {
   readonly spear: { whole: THREE.Group; head: THREE.Group; shaft: THREE.Group }; readonly blade: THREE.Group; readonly sheath: THREE.Group; readonly shield: THREE.Group;
   readonly length: { spear: number; stub: number; blade: number; none: number };
   readonly jolt = { chest: new Spring(120, 11), twist: new Spring(130, 12), hip: new Spring(90, 12), shieldZ: new Spring(210, 15), shieldYaw: new Spring(150, 11), shieldPitch: new Spring(170, 12), hand: new Spring(180, 14), head: new Spring(140, 12) };
-  shieldHeld = true; dead = 0; readonly blood: BloodSkin; readonly bladeBlood = { value: 0 }; readonly shieldBlood = { value: 0 }; private hipY = 1; private gone = 1;
+  shieldHeld = true; dead = 0; press = 0;
+  /** Abstand vom Griff bis zum Treffpunkt auf der Waffe */ reach = 1; /** Ziel des Fußes bei Tritt und Stampfer */ kickAt: ((up: number, ahead: number) => THREE.Vector3) | null = null;
+  private off = V(); private impaled: { o: THREE.Object3D; bone: number; p: THREE.Vector3; q: THREE.Quaternion } | null = null; private run = 0; private cycle: { foot: [THREE.Vector3, THREE.Vector3]; q: [THREE.Quaternion, THREE.Quaternion]; hip: number }[] = []; private span = 2; private runW = 0;
+  readonly blood: BloodSkin; readonly bladeBlood = { value: 0 }; readonly shieldBlood = { value: 0 }; private hipY = 1; private gone = 1;
   /** Punkt in der Welt, auf den die Waffenspitze gezogen wird, solange `lock` > 0. */
   target: ((u: number, v: number, depth: number) => THREE.Vector3) | null = null;
   readonly man: Man; readonly clips: Clips;
@@ -29,16 +32,21 @@ export class Fighter {
     const r = man.kind === 'roman', make = r ? gear.pilum : gear.spear, own = bladeMats(m, this.bladeBlood), sm = shieldMats(m, this.shieldBlood);
     this.spear = { whole: make(m, 'whole'), head: make(m, 'head'), shaft: make(m, 'shaft') }; this.blade = r ? gear.gladius(own) : gear.knife(own); this.sheath = r ? gear.scabbard(m) : gear.knifeSheath(m); this.shield = r ? gear.scutum(sm) : gear.hex(sm);
     this.length = { spear: (r ? PILUM : SPEAR).tip, stub: 0.40, blade: (r ? GLADIUS : KNIFE).tip, none: 0 };
-    man.group.add(this.spear.whole, this.blade, this.sheath, this.shield); this.reset();
+    man.group.add(this.spear.whole, this.blade, this.sheath, this.shield); this.makeRun(); this.reset();
+  }
+  /** Laufzyklus einmal aus der Sprintbewegung lesen: wo stehen die Füße, wie weit trägt ein Doppelschritt? */
+  private makeRun() {
+    const m = this.man, N = 24, c = this.clips.get('sprint'); for (let i = 0; i < N; i++) { m.q.forEach((q) => q.identity()); m.clip(this.clips, 'sprint', (i / N) * c.length, 1, V(), new THREE.Quaternion()); const h = m.pos[0], f = (b: string) => m.pos[m.i[b]].clone().sub(V(h.x, 0, h.z)); this.cycle.push({ foot: [f('foL'), f('foR')], q: [m.q[m.i.foL].clone(), m.q[m.i.foR].clone()], hip: h.y }); }
+    let v = 0; for (let i = 0; i < N; i++) for (const n of [0, 1]) { const a = this.cycle[i].foot[n], b = this.cycle[(i + 1) % N].foot[n]; if (Math.min(a.y, b.y) < 0.16) v = Math.max(v, ((a.z - b.z) * N) / c.length); } this.span = clamp(v * c.length, 1.6, 4);
   }
   reset() {
-    this.weapon = 'spear'; this.shieldHeld = true; this.dead = 0; this.fade(1); this.blood.reset(); this.bladeBlood.value = this.shieldBlood.value = 0; this.target = null; this.steps = 0;
+    this.weapon = 'spear'; this.shieldHeld = true; this.dead = 0; this.fade(1); this.blood.reset(); this.bladeBlood.value = this.shieldBlood.value = 0; this.target = null; this.kickAt = null; this.impaled = null; this.press = 0; this.off.set(0, 0, 0); this.run = this.runW = 0; this.reach = this.length.spear; this.deathClip = null; this.steps = 0;
     for (const s of Object.values(this.jolt)) s.x = s.v = 0;
     this.man.group.add(this.spear.whole, this.blade, this.shield); this.spear.whole.visible = true; for (const g of [this.spear.head, this.spear.shaft]) g.removeFromParent();
     this.shield.scale.setScalar(1); this.blade.scale.setScalar(1);
     this.feet = [0, 1].map(() => ({ at: V(), yaw: 0, from: V(), to: V(), yaw0: 0, yaw1: 0, t: 1, dur: 0.3, air: false })) as [Foot, Foot]; this.vel.set(0, 0, 0); this.started = false;
   }
-  private started = false; private place: Place = () => ({ at: V(), yaw: 0 });
+  private wasRun = false; private started = false; private place: Place = () => ({ at: V(), yaw: 0 });
   fade(k: number) { this.gone = k; this.blood.fade.value = k; this.root.visible = k > 0.01; }
   get visible() { return this.gone; }
   private want(n: 0 | 1, t: number) { // wo der Fuß zum Zeitpunkt t stehen möchte; die Wege stehen fest, also darf er vorausschauen
@@ -61,15 +69,22 @@ export class Fighter {
     const k = this.tracks, g = (c: Parameters<Tracks['get']>[0], lead = 0) => k.get(c, t + lead), man = this.man, p = this.pose, j = this.jolt;
     if (dt > 0) this.vel.lerp(at.clone().sub(this.pos).divideScalar(dt), 1 - Math.exp(-dt * 14)); this.pos.copy(at); this.yaw = yaw + g('turn');
     for (const s of Object.values(j)) s.step(dt);
-    const landed = this.dead < 0.5 ? this.stepFeet(t, dt) : false; man.group.position.set(at.x, 0, at.z); man.group.rotation.y = this.yaw; man.group.updateMatrixWorld();
+    const ahead = this.vel.x * Math.sin(this.yaw) + this.vel.z * Math.cos(this.yaw); this.runW = this.dead ? 0 : smooth(1.9, 2.8, ahead); this.run = (this.run + (dt * Math.max(0, ahead)) / this.span) % 1;
+    let landed = this.dead < 0.5 && this.runW < 0.5 && g('kick') < 0.1 ? this.stepFeet(t, dt) : false; man.group.position.set(at.x, 0, at.z); man.group.rotation.y = this.yaw; man.group.updateMatrixWorld();
     const inv = man.group.matrixWorld.clone().invert(), toLocal = (q: THREE.Vector3) => q.clone().applyMatrix4(inv), br = Math.sin(t * 2.6 + this.phase), sway = Math.sin(t * 1.1 + this.phase * 2), sway2 = Math.sin(t * 0.83 + this.phase);
     // Füße
     this.feet.forEach((f, n) => { const q = toLocal(f.at), u = clamp(f.t), lx = f.air ? (u < 0.55 ? 0.55 * Math.sin(Math.PI * Math.min(1, u / 0.55)) : -0.28 * Math.sin(Math.PI * ((u - 0.55) / 0.45))) : 0, back = q.z < -0.18 && !f.air ? clamp((-q.z - 0.18) * 1.5, 0, 0.5) : 0, pitch = lx + back; // hinterer Fuß steht auf dem Ballen
       const fq = E(pitch, f.yaw - this.yaw, 0), ank = man.rest[man.i[n ? 'foR' : 'foL']].y; p.foot[n].set(0, ank, -0.0).add(V(0, 0, 0)); const ball = V(0, 0.02, 0.125); // um den Ballen kippen
       p.foot[n].sub(ball).applyQuaternion(E(Math.max(0, pitch), 0, 0)).add(ball).applyQuaternion(E(0, f.yaw - this.yaw, 0)).add(q); p.footQ[n].copy(fq); p.toe[n] = Math.max(0, pitch) * 0.85; });
+    // Rennen: Beine aus dem Laufzyklus
+    let runHip = 0; if (this.runW > 0.01) { const N = this.cycle.length, x = this.run * N, i = Math.floor(x) % N, a = this.cycle[i], b = this.cycle[(i + 1) % N], u = x - Math.floor(x); runHip = a.hip + (b.hip - a.hip) * u;
+      for (const n of [0, 1] as const) { const f = a.foot[n].clone().lerp(b.foot[n], u); p.foot[n].lerp(f, this.runW); p.footQ[n].slerp(a.q[n].clone().slerp(b.q[n], u), this.runW); p.toe[n] *= 1 - this.runW; if (this.runW > 0.5) { const q = this.feet[n]; if (f.y < 0.15 && !q.air) { landed = true; } q.air = f.y < 0.15; q.at.copy(f).setY(0).applyMatrix4(man.group.matrixWorld).setY(0); q.yaw = this.yaw + (n ? -0.3 : 0.1); } } if (this.runW <= 0.5) for (const q of this.feet) if (q.t >= 1) q.air = false; }
+    else if (this.wasRun) for (const q of this.feet) { q.air = false; q.t = 1; } this.wasRun = this.runW > 0.01;
+    // Tritt oder Stampfer mit dem rechten Fuß
+    const kick = clamp(g('kick')); if (kick > 0 && this.kickAt) { const T = toLocal(this.kickAt(g('ky'), g('kz'))), flat = g('kz') === 0 && T.y < 0.8 && Math.abs(g('ky')) > 0.01 || T.y < 0.62, e = kick * kick * (3 - 2 * kick); if (!flat) T.add(V(0, 0.03, -0.12)); else T.y += 0.10; T.z = Math.min(T.z, 1.0); p.foot[1].lerp(T, e); p.footQ[1].slerp(E(flat ? 0.05 : -1.15, 0, 0), e); p.toe[1] *= 1 - e; this.feet[1].at.copy(this.want(1, t).at); this.feet[1].yaw = this.want(1, t).yaw; this.feet[1].air = false; }
     // Rumpf: Hüfte führt, Brust folgt, Arme zuletzt
-    const sp = Math.hypot(this.vel.x, this.vel.z), hipZ = g('lean', 0.03) * 0.16 + (p.foot[0].z + p.foot[1].z) * 0.30, hipX = (p.foot[0].x + p.foot[1].x) * 0.30 + g('side') * 0.12 + sway * 0.008;
-    let hy = man.rest[0].y - g('crouch', 0.05) - 0.015 + br * 0.003; const leg = 0.845; for (const n of [0, 1]) { const f = p.foot[n], dx = f.x - hipX - (n ? -0.1 : 0.1), dz = f.z - hipZ, m = Math.sqrt(Math.max(0.1, leg * leg - dx * dx - dz * dz)) + f.y + 0.045; hy = Math.min(hy, m); }
+    const sp = Math.hypot(this.vel.x, this.vel.z), hipZ = g('lean', 0.03) * 0.16 + (kick > 0 ? p.foot[0].z * 0.6 + 0.10 + 0.12 * kick : (p.foot[0].z + p.foot[1].z) * 0.30 * (1 - this.runW)) - this.press * 0.4, hipX = (kick > 0 ? p.foot[0].x * 0.75 : (p.foot[0].x + p.foot[1].x) * 0.30) + g('side') * 0.12 + sway * 0.008;
+    let hy = man.rest[0].y - g('crouch', 0.05) - 0.015 + br * 0.003; const leg = 0.845; for (const n of kick > 0.3 ? [0] : [0, 1]) { const f = p.foot[n], dx = f.x - hipX - (n ? -0.1 : 0.1), dz = f.z - hipZ, m = Math.sqrt(Math.max(0.1, leg * leg - dx * dx - dz * dz)) + f.y + 0.045; hy = Math.min(hy, m); } if (this.runW > 0) hy += (runHip - hy) * this.runW;
     this.hipY += (hy - this.hipY) * (dt > 0 ? 1 - Math.exp(-dt * 26) : 1);
     p.hip.set(hipX, this.hipY, hipZ + j.hip.x); const tw = g('twist', 0.02) + j.twist.x, hp = g('hips', 0.05), ln = g('lean', 0.02) - j.chest.x + br * 0.008, sd = g('side');
     p.hipQ.copy(E(ln * 0.32, hp + Math.sin(t * 7) * 0.0 * sp, -sd * 0.3)); p.chestQ.copy(E(ln + 0.02, tw + sway2 * 0.02, -sd * 0.8 + sway * 0.008));
@@ -77,12 +92,13 @@ export class Fighter {
     const hc = man.rest[man.i.head], eye = toLocal(foe), d = eye.sub(V(p.hip.x, this.hipY + hc.y - man.rest[0].y, p.hip.z + 0.1 * ln)), hyaw = clamp(Math.atan2(d.x, d.z), -1.1, 1.1), hp2 = clamp(-Math.atan2(d.y - 0.05, Math.hypot(d.x, d.z)), -0.5, 0.6);
     p.headQ.copy(E(hp2 + g('nod') + ln * 0.15 - j.head.x, clamp(hyaw, tw - 1.0, tw + 1.0) + j.head.x * 0.5, g('tilt') + sway * 0.015));
     // Schild
-    const L = p.hold[0]; const sq = E(g('spitch') + j.shieldPitch.x, g('syaw') + j.shieldYaw.x, g('sroll')); L.at.set(g('sx') + sway2 * 0.006, g('sy') + br * 0.006 + (this.hipY - 0.88) * 0.5, g('sz') + j.shieldZ.x + p.hip.z * 0.5); L.dir.set(-1, 0, 0).applyQuaternion(sq); L.elbow.set(g('lx'), g('ly'), g('lz')); L.grip = g('gripL');
+    const L = p.hold[0]; const sq = E(g('spitch') + j.shieldPitch.x, g('syaw') + j.shieldYaw.x, g('sroll')); L.at.set(g('sx') + sway2 * 0.006, g('sy') + br * 0.006 + (this.hipY - 0.88) * 0.5, g('sz') + j.shieldZ.x + p.hip.z * 0.5 - this.press); const base = L.at.clone(); L.at.add(V(this.off.x, -this.off.y, this.off.z).applyQuaternion(sq)); L.dir.set(-1, 0, 0).applyQuaternion(sq); L.elbow.set(g('lx'), g('ly'), g('lz')); L.grip = g('gripL');
     // Waffenhand
-    const R = p.hold[1], len = this.length[this.weapon]; R.at.set(g('hx') + sway * 0.006, g('hy') + br * 0.008 + (this.hipY - 0.88) * 0.6, g('hz') - j.hand.x + p.hip.z * 0.6); R.dir.set(g('dx'), g('dy') + br * 0.012, g('dz')).normalize(); R.elbow.set(g('ex'), g('ey'), g('ez')); R.over = g('over') > 0.5 ? 1 : 0; R.grip = g('gripR');
-    const lock = clamp(g('lock')); if (lock > 0 && this.target) { const T = toLocal(this.target(g('u'), g('v'), g('depth'))), dir = T.clone().sub(R.at).normalize(); const H = T.clone().addScaledVector(dir, -len); R.at.lerp(H, lock); R.dir.lerp(dir, Math.min(1, lock * 1.4)).normalize(); }
+    const R = p.hold[1], len = Math.min(this.reach, this.length[this.weapon] || this.reach); R.at.set(g('hx') + sway * 0.006, g('hy') + br * 0.008 + (this.hipY - 0.88) * 0.6, g('hz') - j.hand.x + p.hip.z * 0.6); R.dir.set(g('dx'), g('dy') + br * 0.012, g('dz')).normalize(); R.elbow.set(g('ex'), g('ey'), g('ez')); R.over = g('over') > 0.5 ? 1 : 0; R.grip = g('gripR');
+    const lock = clamp(g('lock')); if (lock > 0 && this.target) { const T = toLocal(this.target(g('u'), g('v'), g('depth'))), dir = T.clone().sub(R.at).normalize(); if (g('cut') > 0.5) R.at.lerp(T.addScaledVector(R.dir, -len), lock); else { const H = T.clone().addScaledVector(dir, -len); R.at.lerp(H, lock); R.dir.lerp(dir, Math.min(1, lock * 1.4)).normalize(); } }
     man.solve(p);
     if (lock > 0.3 && this.target) { const got = V(), gq = new THREE.Quaternion(); man.held(1, R.over > 0.5, got, gq); const miss = R.at.clone().sub(got).multiplyScalar(lock), m = miss.length(); if (m > 0.004) { miss.multiplyScalar(Math.min(1, 0.2 / m)); p.hip.add(V(miss.x * 0.8, miss.y * 0.25, miss.z)); p.chestQ.multiply(E(Math.min(0.2, m * 0.8), 0, 0)); man.solve(p); } }
+    if (this.shieldHeld && !this.dead) this.clearShield(base, sq, R.at, R.dir, dt); else this.off.set(0, 0, 0);
     const fall = clamp(g('fall')); if (fall > 0 && this.deathClip) { const c = this.deathClip; man.clip(this.clips, c.name, g('fallT'), fall, V(0, 0, 0).add(c.shift), E(0, c.turn, 0)); this.ground(); }
     man.finish([p.hold[0].grip * (this.shieldHeld ? 1 : 0.35), p.hold[1].grip * (this.weapon === 'none' ? 0.35 : 1)], dt);
     // Ausrüstung an die Hände
@@ -90,18 +106,31 @@ export class Fighter {
     if (this.shieldHeld) { man.held(0, false, a, q); this.shield.position.copy(a); if (fall < 0.02) this.shield.quaternion.copy(sq); else this.shield.quaternion.copy(q).multiply(HAND_TO_SHIELD); }
     const w = this.weapon === 'blade' ? this.blade : this.weapon === 'spear' ? this.spear.whole : this.weapon === 'stub' ? this.spear.shaft : null;
     if (w) { man.held(1, R.over > 0.5, a, q); w.position.copy(a); if (fall < 0.02) { const y = R.dir.clone(), z = V(0, 0, 1).applyQuaternion(q); z.addScaledVector(y, -z.dot(y)).normalize(); w.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z)); } else w.quaternion.copy(q); }
+    if (this.impaled) { const k = this.impaled; k.o.position.copy(k.p).applyQuaternion(man.q[k.bone]).add(man.pos[k.bone]); k.o.quaternion.copy(man.q[k.bone]).multiply(k.q); }
     const pq = man.q[man.i.pelvis], hang = man.kind === 'roman' ? { p: V(-0.205, 0.985, 0.045), q: E(0.16, 0, 0.09) } : { p: V(-0.02, 1.065, 0.158), q: E(0.05, 0, Math.PI / 2 + 0.12) };
     man.point('pelvis', hang.p, this.sheath.position); this.sheath.quaternion.copy(pq).multiply(hang.q); if (man.kind === 'german') this.sheath.quaternion.multiply(E(0, Math.PI / 2, 0));
     if (this.weapon !== 'blade' && this.blade.parent === man.group) { const off = V(0, man.kind === 'roman' ? 0.0 : 0.0, 0).applyQuaternion(this.sheath.quaternion); this.blade.quaternion.copy(this.sheath.quaternion).multiply(man.kind === 'roman' ? E(0, 0, Math.PI) : new THREE.Quaternion()); this.blade.position.copy(this.sheath.position).add(off); if (man.kind === 'roman') this.blade.position.add(V(0, 0.14, 0).applyQuaternion(this.sheath.quaternion)); }
     man.group.updateMatrixWorld(true);
     return landed;
   }
+  /** Eigener Arm, Waffe und Knie gehen nie durch den eigenen Schild: er weicht zur Seite, nach unten oder nach vorn aus. */
+  private clearShield(at: THREE.Vector3, q: THREE.Quaternion, grip: THREE.Vector3, dir: THREE.Vector3, dt: number) {
+    const m = this.man, roman = m.kind === 'roman', w = roman ? SCUTUM.w : HEX.w, h = roman ? SCUTUM.h : HEX.h, inv = q.clone().invert(), loc = (p: THREE.Vector3) => p.clone().sub(at).applyQuaternion(inv), face = (x: number) => (roman ? 0.07 - 0.12 * (x / w) ** 2 : 0.045 - 0.35 * x * x), wide = (y: number) => (roman ? w : w * (0.44 + 0.56 * Math.max(0, 1 - Math.abs(y) / h)));
+    const pts = [m.pos[m.i.loR], m.pos[m.i.loR].clone().lerp(m.pos[m.i.handR], 0.5), m.pos[m.i.handR], grip], L = this.length[this.weapon]; for (let s = 0.12; s < L; s += 0.14) pts.push(grip.clone().addScaledVector(dir, s)); const need = V(); let prev = loc(pts[0]), pf = prev.z - face(prev.x);
+    for (let k = 1; k < pts.length; k++) { const c = loc(pts[k]), f = c.z - face(clamp(c.x, -w, w)); if (pf < 0 !== f < 0) { const u = pf / (pf - f), x = prev.x + (c.x - prev.x) * u, y = prev.y + (c.y - prev.y) * u, ww = wide(y); if (Math.abs(x) < ww + 0.02 && Math.abs(y) < h + 0.02) { const dx = x + ww + 0.05, dy = h - y + 0.05; if (dx < dy * 1.4) need.x = Math.max(need.x, dx); else need.y = Math.max(need.y, dy); } } prev = c; pf = f; }
+    const knee = loc(m.pos[m.i.caL]); if (Math.abs(knee.x) < w && Math.abs(knee.y) < h) need.z = clamp(knee.z + 0.085 - face(knee.x), 0, 0.22);
+    need.x = Math.min(need.x, 0.42); need.y = Math.min(need.y, 0.45); for (const k of ['x', 'y', 'z'] as const) this.off[k] += (need[k] - this.off[k]) * (dt > 0 ? 1 - Math.exp(-dt * (need[k] > this.off[k] ? 34 : 8)) : 1);
+  }
+  /** Ein geworfener Speer steckt im Körper und fällt mit. */
+  impale(o: THREE.Object3D, bone: string, depth: number, dir: THREE.Vector3) { o.position.addScaledVector(dir, depth); o.updateMatrixWorld(true); this.man.group.attach(o); const b = this.man.i[bone], q = this.man.q[b].clone().invert(); this.impaled = { o, bone: b, p: o.position.clone().sub(this.man.pos[b]).applyQuaternion(q), q: q.multiply(o.quaternion) }; }
   deathClip: { name: string; turn: number; shift: THREE.Vector3 } | null = null;
   /** Beim Fallen darf nichts unter die Platten geraten. */
   private ground() { const m = this.man; let low = 0; for (const b of ['handL', 'handR', 'loL', 'loR', 'caL', 'caR', 'foL', 'foR', 'head', 'spine3', 'pelvis', 'spine1']) { const r = b === 'head' ? 0.13 : b.startsWith('spine') || b === 'pelvis' ? 0.135 : b.startsWith('fo') || b.startsWith('hand') ? 0.045 : 0.065; low = Math.min(low, m.pos[m.i[b]].y - r); } if (low < 0) for (const p of m.pos) p.y -= low; }
   /** Wo der Griff der Klinge steckt (zum Ziehen), im Raum des Mannes. */
   hilt() { return this.blade.position.clone(); }
   tipWorld() { const w = this.weapon === 'blade' ? this.blade : this.weapon === 'stub' ? this.spear.shaft : this.spear.whole; return V(0, this.length[this.weapon], 0).applyMatrix4(w.matrixWorld); }
+  /** Punkt auf der Waffe, der treffen soll. */
+  contact() { const w = this.weapon === 'blade' ? this.blade : this.weapon === 'stub' ? this.spear.shaft : this.spear.whole; return V(0, Math.min(this.reach, this.length[this.weapon] || this.reach), 0).applyMatrix4(w.matrixWorld); }
   /** Punkt auf der Schildfläche: u, v in −1..1; depth > 0 steckt drin. */
   shieldPoint(u: number, v: number, depth: number) { const s = this.man.kind === 'roman' ? SCUTUM : HEX, x = u * s.w, bow = this.man.kind === 'roman' ? 0.125 * u * u * 0.95 : x * x * 0.35; return V(x, v * s.h, (this.man.kind === 'roman' ? 0.08 : 0.055) - bow - depth).applyMatrix4(this.shield.matrixWorld); }
   bodyPoint(bone: string, rest: THREE.Vector3) { return this.man.point(bone, rest).applyMatrix4(this.man.group.matrixWorld); }

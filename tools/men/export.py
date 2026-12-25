@@ -18,13 +18,13 @@ def man(n,tag='',tex=2048,q=(86,82,80)):
     ib=np.tile(np.eye(4,dtype=np.float32),(len(ORDER),1,1)); 
     for k,b in enumerate(ORDER): ib[k,3,:3]=-np.array(rig[b])
     g.j['nodes']=[{'name':n,'mesh':0,'skin':0},{'name':'root','children':list(range(2,2+len(ORDER)))}]+[{'name':b,'translation':rig[b]} for b in ORDER]
-    g.j['skins']=[{'joints':list(range(2,2+len(ORDER))),'inverseBindMatrices':g.acc(ib.reshape(-1,16),'MAT4'),'skeleton':1}]; g.j['nodes'][0]['extras']={'tips':{k:rig[k] for k in('tipL','tipR','toeL','toeR')}}
+    g.j['skins']=[{'joints':list(range(2,2+len(ORDER))),'inverseBindMatrices':g.acc(ib.reshape(-1,16),'MAT4'),'skeleton':1}]; g.j['nodes'][0]['extras']={'tips':{k:rig[k] for k in('tipL','tipR','toeL','toeR','knoL','knoR')}}
     g.j['scenes'][0]['nodes']=[0,1]; g.save(f'{OUT}{n}{tag}.glb'); import os; print(n+tag,len(F),'Dreiecke',os.path.getsize(f'{OUT}{n}{tag}.glb')//1024,'KB')
 def q_of(R):
     from scipy.spatial.transform import Rotation as r; q=r.from_matrix(R.reshape(-1,3,3)).as_quat(); return q.reshape(*R.shape[:-2],4)
 def minrot(a,b):
     a=a/np.linalg.norm(a); b=b/np.linalg.norm(b); v=np.cross(a,b); c=a@b; K=np.array([[0,-v[2],v[1]],[v[2],0,-v[0]],[-v[1],v[0],0]]); return np.eye(3)+K+K@K/(1+c)
-CL={'walk':'walk','cautious':'walk-cautious','back':'walk-backwards','jog':'jog','deathA':'death-a','deathB':'death-b','deathC':'death-c','deathD':'death-d','deathSpin':'death-spin-rm','thrust':'spear-thrust','slash':'one-hand-slash-combo','swordA':'sword-attack','kick':'kick-breach','idle':'idle-a','idleSword':'idle-sword','cheer':'cheer-one-arms','hurt':'idle-hurt','tired':'tired-hunched','injured':'walk-injured','victory':'victory','knock':'hit-knockback-rm'}
+CL={'walk':'walk','cautious':'walk-cautious','back':'walk-backwards','jog':'jog','deathA':'death-a','deathB':'death-b','deathC':'death-c','deathD':'death-d','deathSpin':'death-spin-rm','thrust':'spear-thrust','slash':'one-hand-slash-combo','swordA':'sword-attack','kick':'kick-breach','idle':'idle-a','idleSword':'idle-sword','cheer':'cheer-one-arms','hurt':'idle-hurt','tired':'tired-hunched','injured':'walk-injured','victory':'victory','knock':'hit-knockback-rm','sprint':'sprint','stagger':'hit-knockback','kneel':'kneel'}
 MAP={'pelvis':'pelvis','spine1':'spine_01','spine2':'spine_02','spine3':'spine_03','neck':'neck_01','head':'head'}
 for s in 'LR':
     l=s.lower(); MAP.update({'clav'+s:'clavicle_'+l,'up'+s:'upperarm_'+l,'lo'+s:'lowerarm_'+l,'hand'+s:'hand_'+l,'th'+s:'thigh_'+l,'ca'+s:'calf_'+l,'fo'+s:'foot_'+l,'ba'+s:'ball_'+l})
@@ -34,7 +34,7 @@ def clips():
     for s in 'LR':
         l=s.lower()
         for b,c in(('up','lo'),('lo','hand')): A[b+s]=minrot(T(c+s)-T(b+s),S(MAP[c+s])-S(MAP[b+s]))
-        A['hand'+s]=minrot(T('fin1'+s)-T('hand'+s),S('middle_01_'+l)-S('hand_'+l))
+        A['hand'+s]=minrot(T('kno'+s)-T('hand'+s),S('middle_01_'+l)-S('hand_'+l))
         for b,c in(('th','ca'),('ca','fo')): A[b+s]=minrot(T(c+s)-T(b+s),S(MAP[c+s])-S(MAP[b+s]))
     k=T('pelvis')[2]/S('pelvis')[2]; print('Maßstab',k); head={'bones':list(MAP),'clips':{}}; blob=b''
     for out,src in CL.items():
