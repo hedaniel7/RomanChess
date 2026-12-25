@@ -33,6 +33,8 @@ export function readClips(head: { bones: string[]; clips: Record<string, { n: nu
   return { bones: head.bones, get: (n) => made[n] };
 }
 
+interface ArmState { elbow: V3; rel: Q4; hand: Q4; roll: number; fresh: boolean }
+const armState = (): ArmState => ({ elbow: new THREE.Vector3(), rel: new THREE.Quaternion(), hand: new THREE.Quaternion(), roll: 0, fresh: true });
 export class Man {
   readonly group = new THREE.Group(); // steht auf dem Boden, Blick +z
   readonly mesh: THREE.SkinnedMesh;
@@ -62,7 +64,7 @@ export class Man {
     frame(u0, restPole, e.clone().sub(s), p, this.q[a]); frame(l0, restPole, t.clone().sub(e), p, this.q[b]); this.pos[b].copy(e); this.pos[c].copy(t);
   }
   /** Haltung → Drehungen aller Knochen. */
-  solve(p: Pose) {
+  solve(p: Pose, dt = 0) {
     const { q, i, pos } = this; pos[i.pelvis].copy(p.hip); q[i.pelvis].copy(p.hipQ);
     q[i.spine1].copy(p.hipQ).slerp(p.chestQ, 0.3); q[i.spine2].copy(p.hipQ).slerp(p.chestQ, 0.68); q[i.spine3].copy(p.chestQ); q[i.neck].copy(p.chestQ).slerp(p.headQ, 0.5); q[i.head].copy(p.headQ);
     this.trunk();
@@ -78,21 +80,31 @@ export class Man {
       this.child('clav' + s, 'up' + s);
       const dir = h.dir.clone().normalize(), thumb = h.over > 0.5 ? dir.clone().negate() : dir, hr = this.rest[i['hand' + s]], g0 = this.gripRest[n].clone().sub(hr), hq = q[i['hand' + s]], lo = i['lo' + s], hi = i['hand' + s];
       // Ellbogen ein Stück um die Achse Schulter–Hand schwenken, bis das Handgelenk entspannt ist; dann die Hand so wenig wie möglich gegen den Unterarm drehen
-      const grip = (pole: V3) => { const wrist = h.at.clone().sub(g0.clone().applyQuaternion(this.handGuess[n])); let bend = 0; for (let r = 0; r < 3; r++) { this.limb('up' + s, 'lo' + s, 'hand' + s, wrist, pole, v(0, 0, -1)); bend = this.wrist(q[lo], pos[hi].clone().sub(pos[lo]).normalize(), thumb, n, hq); wrist.copy(h.at).sub(g0.clone().applyQuaternion(hq)); } return bend; };
-      const axis = h.at.clone().sub(this.pos[i['up' + s]]).normalize(); let sum = 0, best = 0; for (const a of [-0.75, -0.4, 0, 0.4, 0.75]) { const w = Math.exp(-(grip(h.elbow.clone().applyAxisAngle(axis, a)) + a * a * 0.55) * 6); sum += w; best += w * a; }
-      grip(h.elbow.clone().applyAxisAngle(axis, best / sum)); this.handGuess[n].copy(hq);
+      // Die Hand macht einen Bogen um die eigene Schulter: näher als 25 cm lässt sich ein Arm nicht falten
+      const at = h.at.clone(), away = at.clone().sub(this.pos[i['up' + s]]), near = away.length(); if (near < 0.25) at.copy(this.pos[i['up' + s]]).add(away.add(v(sg * 0.45, -0.35, 0.82).applyQuaternion(p.chestQ).multiplyScalar(1.6 * (0.25 - near))).normalize().multiplyScalar(0.25));
+      const arm = this.arms[n], place = (pole: V3, times: number) => { let bend = 0; for (let r = 0; r < times; r++) { wrist.copy(at).sub(off.copy(g0).applyQuaternion(hq)); this.limb('up' + s, 'lo' + s, 'hand' + s, wrist, pole, v(0, 0, -1)); bend = this.wrist(q[lo], pos[hi].clone().sub(pos[lo]).normalize(), thumb, n, hq); } return bend; }, wrist = v(), off = v();
+      const axis = at.clone().sub(this.pos[i['up' + s]]).normalize(), from = arm.fresh ? q[lo].clone() : arm.hand; let sum = 0, best = 0; for (const a of [-0.75, -0.4, 0, 0.4, 0.75]) { hq.copy(from); const w = Math.exp(-(place(h.elbow.clone().applyAxisAngle(axis, a), 3) + a * a * 0.55) * 6); sum += w; best += w * a; }
+      // Der Arm hat ein Gedächtnis: Ellbogen und Hand gehen auf die neue Lösung zu, statt zu ihr zu springen. Sonst wechselt er zwischen zwei gleich guten Haltungen hin und her und die Waffe zittert.
+      const chest = p.chestQ.clone().invert(), want = h.elbow.clone().applyAxisAngle(axis, best / sum); want.addScaledVector(axis, -want.dot(axis)).normalize().applyQuaternion(chest); const e = arm.fresh ? 1 : 1 - Math.exp(-dt * 16), k = arm.fresh ? 1 : 1 - Math.exp(-dt * 22);
+      if (want.dot(arm.elbow) < -0.98) want.add(v(0, -0.4, -0.2)); const el = arm.fresh ? want : arm.elbow.clone().lerp(want, e); el.normalize(); this.next[n].elbow.copy(el); el.applyQuaternion(p.chestQ);
+      hq.copy(from); place(el, 3); this.next[n].roll = this.roll; const rel = q[lo].clone().invert().multiply(hq); if (!arm.fresh) rel.copy(arm.rel.clone().slerp(rel, k)); this.next[n].rel.copy(rel);
+      // Haltung der Hand steht fest, jetzt nur noch den Griff genau an seinen Ort bringen
+      hq.copy(q[lo]).multiply(rel); for (let r = 0; r < 5; r++) { this.limb('up' + s, 'lo' + s, 'hand' + s, wrist.copy(at).sub(off.copy(g0).applyQuaternion(hq)), el, v(0, 0, -1)); hq.copy(q[lo]).multiply(rel); } this.next[n].hand.copy(hq);
     });
     return this;
   }
-  private handGuess: [Q4, Q4] = [new THREE.Quaternion(), new THREE.Quaternion()];
+  private arms: [ArmState, ArmState] = [armState(), armState()]; private next: [ArmState, ArmState] = [armState(), armState()]; private roll = 0;
+  /** Neue Szene: der Arm darf sofort in seine Haltung springen. */
+  forget() { for (const a of this.arms) a.fresh = true; }
   /** Hand an den Schaft legen. Drehung um den Unterarm ist billig (Elle/Speiche), Knicken im Handgelenk teuer; der Schaft darf schräg in der Faust liegen. Gibt zurück, wie unbequem es ist. */
   private wrist(lo: Q4, f: V3, thumb: V3, n: number, out: Q4) {
     const t0 = v(0, 0, 1).applyQuaternion(lo); t0.addScaledVector(f, -t0.dot(f)).normalize(); const al = clamp(thumb.dot(f), -1, 1), side = thumb.clone().addScaledVector(f, -al), len = side.length();
-    const want = side.addScaledVector(t0, 0.6 * smooth(0.5, 0.05, len)).normalize(); let twist = Math.atan2(f.dot(t0.clone().cross(want)), t0.dot(want)); const raw = twist, inward = n ? 1 : -1; // einwärts drehen geht weiter als auswärts
-    twist = clamp(twist * inward, -1.15, 1.75) * inward; const tq = new THREE.Quaternion().setFromAxisAngle(f, twist), t1 = t0.clone().applyQuaternion(tq);
+    const want = side.addScaledVector(t0, 0.6 * smooth(0.5, 0.05, len)).normalize(); const inward = n ? 1 : -1, raw = Math.atan2(f.dot(t0.clone().cross(want)), t0.dot(want)) * inward; // einwärts drehen geht weiter (1.75) als auswärts (-1.15)
+    let roll = raw, over = 0; if (raw > 1.75 || raw < -1.15) { const hi = (raw - 1.75 + 4 * Math.PI) % (2 * Math.PI), lw = (-1.15 - raw + 4 * Math.PI) % (2 * Math.PI), stay = this.arms[n].fresh ? 0 : this.arms[n].roll > 0.3 ? 0.6 : -0.6; roll = hi - stay < lw ? 1.75 : -1.15; over = Math.min(hi, lw); } this.roll = roll; const twist = roll * inward;
+    const tq = new THREE.Quaternion().setFromAxisAngle(f, twist), t1 = t0.clone().applyQuaternion(tq);
     // Rest: so weit knicken, wie nötig ist, nachdem der Schaft bis zu 35 Grad schräg liegen darf
     const ang = Math.acos(clamp(t1.dot(thumb), -1, 1)), need = Math.max(0, ang - 0.62), bend = Math.min(need, 0.75), ax = t1.clone().cross(thumb); if (ax.lengthSq() < 1e-8) ax.copy(f); ax.normalize();
-    out.copy(lo).premultiply(tq).premultiply(new THREE.Quaternion().setFromAxisAngle(ax, bend)); return bend * bend * 1.3 + 3 * Math.max(0, need - 0.75) + (raw - twist) ** 2 * 0.8 + Math.max(0, Math.abs(twist) - 0.9) ** 2 * 0.35;
+    out.copy(lo).premultiply(tq).premultiply(new THREE.Quaternion().setFromAxisAngle(ax, bend)); return bend * bend * 1.3 + 3 * Math.max(0, need - 0.75) + over ** 2 * 0.8 + Math.max(0, Math.abs(twist) - 0.9) ** 2 * 0.35;
   }
   private trunk() { this.child('pelvis', 'spine1'); this.child('spine1', 'spine2'); this.child('spine2', 'spine3'); this.child('spine3', 'neck'); this.child('neck', 'head'); }
   /** Fertige Bewegung mit Gewicht w über die aktuelle Haltung legen. `turn`/`at` setzen sie an Ort und Richtung des Mannes. */
@@ -105,6 +117,7 @@ export class Man {
   fk() { this.trunk(); for (const s of S) { this.child('spine3', 'clav' + s); this.child('clav' + s, 'up' + s); this.child('up' + s, 'lo' + s); this.child('lo' + s, 'hand' + s); this.child('pelvis', 'th' + s); this.child('th' + s, 'ca' + s); this.child('ca' + s, 'fo' + s); } }
   /** Hilfsknochen (Unterarmdrehung, Finger, Schulterplatten, Rock) und Übergabe an die Grafikkarte. */
   finish(grip: [number, number], dt = 0) {
+    this.next.forEach((x, n) => { const a = this.arms[n]; a.elbow.copy(x.elbow); a.rel.copy(x.rel); a.hand.copy(x.hand); a.roll = x.roll; a.fresh = false; });
     const { q, i, pos } = this, t = new THREE.Quaternion(), pi = q[i.pelvis].clone().invert(); let front = 0;
     S.forEach((s, n) => {
       const lo = q[i['lo' + s]], ha = q[i['hand' + s]], tw = i['tw' + s], ax = this.rest[i['hand' + s]].clone().sub(this.rest[i['lo' + s]]).normalize();

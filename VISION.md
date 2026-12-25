@@ -21,11 +21,9 @@ _Captured 2026-10-10 from Daniel's voice note. An earlier attempt was an empty G
 
 **Where we are.** The two pawns stand in the real chess game now. You play Rome, the computer plays the Germanic tribes, same rules and same opponent as in the live game. When a pawn captures a pawn, they fight on those very squares; the fight can be skipped, made longer or switched off. Everything else is still an old simple figure as a stand-in and captures with one short blow. Blood stays until a new game starts, also on the winner. Page "Roman Chess: die Schlacht", or `npm run dev` and open `/schlacht.html`. The live game on `main` is untouched.
 
-**Three questions only Daniel's phone can answer**
+**Daniel's answers (2026-12-25, 21:26, on his computer):** the board is easy to read, it stays smooth, and he enjoys watching the fights. So the short fights stay the default. Not tested yet: a whole game on the phone (frame rate under "Mehr", heat).
 
-1. Can the board still be read? In headless pictures the two armies looked alike from straight above, so every man now gets a red or dark disc that only shows from above.
-2. Does the phone keep up for a whole game, and does it get hot? (Frame rate is shown under "Mehr".)
-3. How long may a fight last? "Kurz" is the default, about 7 to 9 seconds.
+**Bug he found:** weapons shook back and forth, as if they kept colliding. It was not the collision. The arm had two equally good solutions and jumped between them in every frame, in 58 of 60 fights, by up to 30 cm. Contact sheets of single pictures never showed it. Fixed, see DECISIONS.md.
 
 **The fights themselves.** The fights are free. Each man picks his action from a fight book, the other one picks his answer. Distance, weapon, shield, tiredness and wounds decide what is likely. In 120 simulated fights there were 115 different ones. Only the winner is fixed, because in chess whoever captures wins. Open the page "Roman Chess: ein Kampf", or run `npm run dev` and open `/battle.html`.
 
@@ -49,7 +47,7 @@ What he still noticed:
 - The thrown spear is his favourite, but it kills too easily. The other man could have dodged or defended himself. Open.
 - The winner held his knife in an awkward way. Fixed.
 
-**Next step:** wait for Daniel's three answers, then the other figures: first the men on foot (eagle bearer and priest, the kings and queens), then the riders, then the towers in code. Each one replaces its stand-in, the game keeps working all the time.
+**Next step:** the other figures: first the men on foot (eagle bearer and priest, the kings and queens), then the riders, then the towers in code. Each one replaces its stand-in, the game keeps working all the time.
 
 Also open: finer men from the models we already have (the fighters use about 30,000 of the 160,000 triangles Meshy delivered). If faces and hands still look cheap then, one month of Meshy Pro (about $20, Daniel agrees) or a better tool, after a comparison.
 
