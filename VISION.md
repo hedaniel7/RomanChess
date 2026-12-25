@@ -39,9 +39,31 @@ What Daniel decided or asked for. Where it differs from the older sections, this
 
 - **Build fights in stages from the start** (approach, spear, break or loss, sword, death), so the dream is added as one more stage instead of a rewrite. Mixing the stages also gives the variety.
 - **The Roman spear is the pilum**, a heavy javelin. Legionaries mainly fought with the sword and threw the pilum first, but it could also be used to stab. A shank that bends or breaks fits it well.
-- **Pieces:** pawn legionary / spearman; knight cavalryman / rider on a shaggy horse; bishop eagle bearer / priest in a wolf skin; rook bolt thrower / aurochs bull; queen Agrippina / Thusnelda; king Germanicus / Arminius.
 - **Blood stays for the whole game**, a new game starts clean.
 - **Path:** character sheets (`vision/sheet-…`) → 3D models with Meshy or Tripo → motion-capture moves → one full fight tested on the iPad → only then the other pieces.
+
+### The pieces (status 2026-12-25)
+
+| Piece | Rome | Germanic tribes | Sheet |
+|---|---|---|---|
+| Pawn | Legionary, pilum and sword | Warrior, spear and knife | done (01, 02) |
+| Knight | Cavalryman | Rider on a shaggy horse | done (03, 04) |
+| Bishop | Eagle bearer | Old priest in a wolf skin | done (05, 06) |
+| Rook | Wooden siege tower on wheels | Rough copy from tree trunks | open (07, 08) |
+| Queen | Agrippina | Thusnelda | done (09, 10) |
+| King | Germanicus | Arminius | done (11, 12) |
+
+Rooks are moving buildings (Daniel's idea). Wood instead of stone and the two couples as king and queen are Claude's suggestions.
+
+### Idea: choose your army (Daniel)
+
+Before a game, a beautifully designed menu asks the player which figure should play which piece: "I want this one as my bishop." Figures that did not make it into the standard set live on as choices.
+
+- **Bolt thrower** (`vision/alt-roman-bolt-thrower.jpg`): Daniel wants to keep it, for example as a bishop, because a bishop also strikes along long lines.
+- **Archer:** also a good bishop, no sheet yet.
+- **Aurochs bull** (`vision/alt-germanic-aurochs-bull.jpg`): was planned as the Germanic rook. Daniel was not convinced, so it is only a possible alternative.
+
+Suggestions from Claude, not decided: at most two figures per piece at first, since each one needs its own model and fights. Every piece type needs a fixed sign (for example on the ground beneath it), so that the opponent always sees what is a bishop. One full standard set comes first, then the menu.
 
 ## Open questions
 
