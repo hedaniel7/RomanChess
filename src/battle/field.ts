@@ -3,10 +3,13 @@
 import * as THREE from 'three';
 import { colorOf, fileOf, rankOf, type Move, type Piece, type Position } from '../rules.ts';
 import { PLAYS, type Arms, type Side } from './cast.ts';
+import type { Actor } from './actor.ts';
 import { Rider } from './mount.ts';
+import { Stagehand, type Cast } from './scenes.ts';
 import { Soldier, type Body } from './soldier.ts';
 import { Tower } from './tower.ts';
 import type { Prop } from './fighter.ts';
+import type { Scar } from './scars.ts';
 import { HALF, SQ } from './stage.ts';
 import type { Theater } from './theater.ts';
 
@@ -18,7 +21,8 @@ export const center = (sq: number) => V((fileOf(sq) - 3.5) * SQ, 0, (3.5 - rankO
 
 export class Field {
   readonly group = new THREE.Group(); private at = new Map<number, Figure>(); private spare = new Map<Piece, Figure[]>(); private marks = new THREE.Group(); private made = 0; private turn = 0; private th: Theater;
-  constructor(th: Theater) { this.th = th; this.group.add(this.marks); th.scene.add(this.group); }
+  readonly actors = new Set<Actor>(); readonly hand: Stagehand;
+  constructor(th: Theater) { this.th = th; this.group.add(this.marks); th.scene.add(this.group); this.hand = new Stagehand(this, th); }
 
   figure(sq: number) { return this.at.get(sq); }
   /** Wer dort zu Fuß steht und richtig kämpfen kann. */
@@ -34,32 +38,34 @@ export class Field {
   }
   private fresh(piece: Piece): Figure {
     const f = this.spare.get(piece)?.pop(); if (f) return f;
-    const side = sideOf(piece), play = PLAYS[piece], seed = (this.made++ * 7.31) % 10, body: Body = play === 'tower' ? new Tower(this.th.towers![side], side) : piece.toLowerCase() === 'n' ? new Rider(this.th.models, play, this.th.horses![side], seed) : new Soldier(this.th.models, play, seed);
+    const side = sideOf(piece), play = PLAYS[piece], seed = (this.made++ * 7.31) % 10, body: Body = play === 'tower' ? new Tower(this.th.towers![side], side, this.th.models, seed) : piece.toLowerCase() === 'n' ? new Rider(this.th.models, play, this.th.horses![side], seed) : new Soldier(this.th.models, play, seed);
     this.group.add(body.group); if (play !== 'tower') { const m = new THREE.Mesh(discShape, discMat[side]); m.position.y = 0.008; m.renderOrder = 1; body.group.add(m); } const badge = new THREE.Mesh(badgeShape, badgeOf(piece)); badge.position.y = body.tall + 0.25; badge.renderOrder = 5; body.group.add(badge); return { piece, body, badge };
   }
   private retire(f: Figure) { f.body.group.visible = false; const l = this.spare.get(f.piece); if (l) l.push(f); else this.spare.set(f.piece, [f]); }
   /** Männer stehen nicht auf den Millimeter genau. */
   private spot(f: Figure, sq: number) { const c = center(sq); return f.body instanceof Soldier ? c.add(V(0, 0, Math.sin(f.body.seed * 5) * 0.06)) : c; }
 
-  /** Zug ohne großen Kampf. Danach steht jede Figur auf ihrem neuen Feld. */
-  async play(move: Move) {
+  /** Wer schlägt wen, von wo nach wo? */
+  cast(move: Move, A = this.at.get(move.from)!, X = this.at.get(move.captured!)!): Cast { const a = A.body.group.position.clone(), b = X.body.group.position.clone(), d = b.clone().sub(a).setY(0), L = d.length(); return { A, X, a, b, d: d.divideScalar(L), L, goal: this.spot(A, move.to) }; }
+  /** Zug ohne großen Zweikampf, geschlagen wird mit der Szene `scene` oder kurz und schlicht. Danach steht jede Figur auf ihrem neuen Feld. */
+  async play(move: Move, scene: string | null = null) {
     const f = this.at.get(move.from)!, foe = move.captured === undefined ? undefined : this.at.get(move.captured), goal = this.spot(f, move.to); this.at.delete(move.from); this.busy.add(f);
     if (f.body instanceof Rider) this.lane = [[center(move.from), goal, 0.75]]; // der Springer reitet geradewegs hindurch, die anderen treten zur Seite
-    if (foe) { this.at.delete(move.captured!); this.busy.add(foe); await this.strike(f.body, foe); this.busy.delete(foe); }
+    if (foe) { const cast = scene ? this.cast(move, f, foe) : null; this.at.delete(move.captured!); this.busy.add(foe); if (scene) await this.hand.play(scene, cast!); else await this.strike(f.body, foe); this.busy.delete(foe); if (scene) { this.retire(foe); this.lane = null; this.busy.delete(f); f.body.stand(goal, true); this.at.set(move.to, f); return; } }
     if (move.rookFrom === undefined) await f.body.go(goal); else { // Rochade: der Turm rollt, der König geht vorn um ihn herum
       const t = this.at.get(move.rookFrom)!, ahead = V(0, 0, sideOf(f.piece) === 'roman' ? -1.12 : 1.12), a = f.body.group.position.clone().add(ahead), b = goal.clone().add(ahead); this.lane = [[a, b, 0.7]];
       await Promise.all([t.body.go(center(move.rookTo!)), (async () => { await f.body.go(a); await f.body.go(b); await f.body.go(goal); })()]); this.at.delete(move.rookFrom); this.at.set(move.rookTo!, t);
     }
     this.lane = null; this.busy.delete(f); this.at.set(move.to, f);
   }
-  private lane: Lane[] | null = null;
+  lane: Lane[] | null = null;
   /** Kurzer Schlag auf dem Brett: herangehen, zuschlagen, der andere fällt. */
   private async strike(f: Body, x: Figure) {
     const foe = x.body, a = f.group.position, b = foe.group.position, d = b.clone().sub(a).setY(0).normalize(), reach = (f instanceof Soldier ? (f.arms.weapon === 'spear' ? 1.75 : 1.2) : f instanceof Rider ? 1.45 : 1.5) + foe.wide;
     if (foe instanceof Soldier) foe.face(a); else if (foe instanceof Rider) foe.foe = a.clone();
     if (a.distanceTo(b) > reach + 0.05) await f.go(b.clone().addScaledVector(d, -reach).setY(0));
     if (f instanceof Soldier) { f.face(b); f.thrust(); await this.wait(0.38); } else if (f instanceof Rider) { f.foe = b.clone(); f.blow(); await this.wait(0.3); } else { void (f as Tower).ram(d); await this.wait(0.17); }
-    const { world, drops } = this.th; if (foe instanceof Tower) { world.sound('wood', 0.9); await foe.collapse(d, () => { world.sound('crack', 1); world.sound('fall', 0.9); for (let k = 0; k < 5; k++) world.chips(b.clone().addScaledVector(d, 0.4 + k * 0.35).setY(0.25), d.clone().setY(0.6), 14, 'wood'); }); this.retire(x); return; }
+    const { world, drops } = this.th; if (foe instanceof Tower) { world.sound('wood', 0.9); foe.shatter(d); world.sound('crack', 1); for (let k = 0; k < 5; k++) world.chips(b.clone().setY(0.4 + k * 0.3), d.clone().setY(0.6), 14, 'wood'); await this.wait(1.1); for (let k = 0; k <= 1; k += 0.1) { foe.sink(k); await this.wait(0.03); } foe.sink(1); this.retire(x); return; }
     world.sound('flesh', 0.9); if (foe instanceof Rider) {
       foe.die(V(0.05, 1.25, 0.14)); drops.spray(b.clone().setY(1.75), d, 34, 2.0, 0.7); await this.wait(0.8); world.sound('fall', 1); drops.pool(b.x + d.x * 0.3, b.z + d.z * 0.3, 0.5); await this.wait(1.1); for (let k = 1; k > 0; k -= 0.08) { foe.gone = k; await this.wait(0.03); } this.retire(x); return;
     }
@@ -77,7 +83,7 @@ const out = [make(s.weapon, d.clone().multiplyScalar(0.2).addScaledVector(side, 
   /** Wohin genau die Figur von `from` auf dem Feld `to` gehört. */
   goal(from: number, to: number) { return this.spot(this.at.get(from)!, to); }
   /** Zug, den der große Kampf schon erledigt hat: Verlierer weg, Sieger auf sein Feld. */
-  settle(move: Move, arms: Arms) { const f = this.at.get(move.from)!, foe = this.at.get(move.captured!)!; this.at.delete(move.from); this.at.delete(move.captured!); this.retire(foe); f.body.stand(this.spot(f, move.to)); if (f.body instanceof Soldier && f.piece.toLowerCase() === 'p') f.body.arm(arms); this.at.set(move.to, f); }
+  settle(move: Move, arms: Arms, scars?: Scar[]) { const f = this.at.get(move.from)!, foe = this.at.get(move.captured!)!; this.at.delete(move.from); this.at.delete(move.captured!); this.retire(foe); f.body.stand(this.spot(f, move.to)); if (f.body instanceof Soldier && f.piece.toLowerCase() === 'p') { f.body.arm(arms); if (scars) f.body.scars = scars; } this.at.set(move.to, f); }
 
   /** Für ein neues Spiel: alle vom Brett, damit jeder frisch und sauber antritt. */
   clear() { for (const f of this.at.values()) this.retire(f); this.at.clear(); }
@@ -96,11 +102,15 @@ const out = [make(s.weapon, d.clone().multiplyScalar(0.2).addScaledVector(side, 
   duelists(at: [THREE.Vector3, THREE.Vector3] | null, alive: [boolean, boolean] = [true, true]) { this.ring.forEach((m, n) => { m.visible = !!at && alive[n]; if (at) m.position.copy(at[n]).setY(0.008); if (!m.parent) this.th.scene.add(m); }); }
 
   // Uhr der kleinen Pausen, damit alles im selben Takt läuft wie die Bilder
+  private watch: { f: () => boolean; left: number; done(): void }[] = [];
+  /** Wartet, bis `f` zutrifft, höchstens `most` Sekunden. */
+  until(f: () => boolean, most: number): Promise<void> { return new Promise((done) => { this.watch.push({ f, left: most, done }); }); }
   private timers: { t: number; done(): void }[] = [];
   wait(s: number): Promise<void> { return new Promise((done) => { this.timers.push({ t: s, done }); }); }
 
   tick(t: number, dt: number, focus: THREE.Vector3) {
     for (const x of this.timers) x.t -= dt; const due = this.timers.filter((x) => x.t <= 0); if (due.length) { this.timers = this.timers.filter((x) => x.t > 0); for (const x of due) x.done(); }
+    for (const a of [...this.actors]) a.update(dt); const now = this.watch.filter((x) => (x.left -= dt) <= 0 || x.f()); if (now.length) { this.watch = this.watch.filter((x) => !now.includes(x)); for (const x of now) x.done(); }
     const idle: Body[] = []; for (const { body } of this.all()) { if (!body.group.visible) continue; if (body.still && body instanceof Soldier) idle.push(body); else body.update(t, dt, focus); }
     const n = Math.min(5, idle.length); for (let k = 0; k < n; k++) idle[this.turn++ % idle.length].update(t, (dt * idle.length) / n, focus); // wer nur steht, wird reihum gerechnet
     if (this.high > 0.01) for (const { body, badge } of this.all()) badge.rotation.y = -body.group.rotation.y;

@@ -4,7 +4,7 @@ import { bake, NOISE, pass } from './bake.ts';
 
 export const SQ = 1.7; // Feldbreite
 export const HALF = SQ * 4;
-const FOG = new THREE.Color('#b9c3c6');
+const FOG = new THREE.Color('#b9c3c6'), DARK = new THREE.Color('#2f3640'); let stormy = false;
 
 const SKY = /* glsl */ `
 vec3 sky(vec3 d){
@@ -21,9 +21,9 @@ export function makeStage(renderer: THREE.WebGLRenderer) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(FOG.getHex(), 0.03);
 
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(140, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(140, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uStorm: { value: 0 }, uFlash: { value: 0 } },
     vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec3 d; ${NOISE} ${SKY} void main(){ vec3 n = normalize(d); vec3 c = sky(n); c = mix(vec3(${FOG.r.toFixed(3)},${FOG.g.toFixed(3)},${FOG.b.toFixed(3)}), c, smoothstep(.02, .34, n.y)); gl_FragColor = vec4(c, 1.);
+    fragmentShader: `varying vec3 d; uniform float uStorm, uFlash; ${NOISE} ${SKY} void main(){ vec3 n = normalize(d); vec3 c = sky(n); c = mix(vec3(${FOG.r.toFixed(3)},${FOG.g.toFixed(3)},${FOG.b.toFixed(3)}), c, smoothstep(.02, .34, n.y)); c = mix(c, c * vec3(.20,.23,.30), uStorm) + vec3(.55,.62,.85) * uFlash; gl_FragColor = vec4(c, 1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }` }));
@@ -52,6 +52,8 @@ export function makeStage(renderer: THREE.WebGLRenderer) {
     /** Schatten nur dort scharf, wo gerade gekämpft wird. */
     focus(p: THREE.Vector3, r: number) { sc.left = sc.bottom = -r; sc.right = sc.top = r; sc.updateProjectionMatrix(); sun.target.position.copy(p); sun.position.copy(p).add(new THREE.Vector3(-7, 9.5, 7.5)); },
     tick(t: number) { mist.tick(t); },
+    /** Gewitter: k = 0 heller Morgen bis 1 schwarze Wolken, flash = Blitz. Nur Zahlen ändern sich, keine Materialien. */
+    weather(k: number, flash: number) { if (k < 0.002 && flash < 0.002 && !stormy) return; stormy = k >= 0.002 || flash >= 0.002; sun.intensity = 2.3 * (1 - 0.80 * k); rim.intensity = 0.8 * (1 - 0.3 * k) + 9 * flash; scene.environmentIntensity = 0.95 * (1 - 0.62 * k) + 0.9 * flash; (scene.fog as THREE.FogExp2).color.copy(FOG).lerp(DARK, k * 0.85).addScalar(0.35 * flash); const u = (dome.material as THREE.ShaderMaterial).uniforms; u.uStorm.value = k; u.uFlash.value = flash; },
     /** Nebel, Bäume und Gras an den Blick anpassen. `from` = Abstand der Kamera, `steep` = 0 flach bis 1 senkrecht von oben. */
     seen(from: number, steep: number) {
       (scene.fog as THREE.FogExp2).density = 0.03 * Math.min(1, 13 / from); near.value = Math.max(0, from - 13);

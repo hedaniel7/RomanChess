@@ -3,8 +3,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { asset } from './assets.ts';
+import { Arrows } from './archer.ts';
 import { Drops } from './blood.ts';
 import { Chips } from './chips.ts';
+import { Effects } from './fx.ts';
 import { stepProps, type Fight, type World } from './fight.ts';
 import { FightCam } from './fightcam.ts';
 import { Fighter } from './fighter.ts';
@@ -31,19 +33,22 @@ export async function openTheater(view: HTMLElement, progress: (k: number) => vo
   const [far, [head, bin, gearTex], extra] = await Promise.all([Promise.all(who.map(async (w) => [w, (await glb(w + '_far')).scene] as const)), Promise.all([step(fetch(asset('clips.json')).then((r) => r.json())), step(fetch(asset('clips.bin')).then((r) => r.arrayBuffer())), image('gear.webp')]), chess ? Promise.all([glb('horse_roman'), glb('horse_german'), glb('tower_roman'), glb('tower_german'), glb('eagle'), glb('staff'), image('oval.webp')]) : fetchHeroes().then(() => null)]);
   const files = Object.fromEntries(far) as Partial<Record<Who, THREE.Group>>, stage = makeStage(renderer), { scene } = stage, mats = gearMaterials(gearTex), clips = readClips(head, bin);
   // Kämpfer entstehen, wenn man sie braucht, und bleiben dann bereit
-  const troupe = new Map<string, Fighter>(), fighter = (w: Who, near: boolean) => { const src = near ? heroes[w] : undefined, key = w + (src ? '!' : ''); let f = troupe.get(key); if (!f) { f = new Fighter(new Man({ scene: own(src ?? files[w]!) }, ROLE[w].side), mats, clips, ROLE[w]); f.root.visible = false; scene.add(f.root); troupe.set(key, f); } return f; };
+  const troupe = new Map<string, Fighter>(), fighter = (w: Who, near: boolean, n = 0) => { const src = near ? heroes[w] : undefined, key = w + (src ? '!' : '') + (n || ''); let f = troupe.get(key); if (!f) { f = new Fighter(new Man({ scene: own(src ?? files[w]!) }, ROLE[w].side), mats, clips, w); f.root.visible = false; scene.add(f.root); troupe.set(key, f); } return f; };
   let R = fighter('legionary', !chess), G = fighter('warrior', !chess);
-  const drops = new Drops(stage.board.blood), chips = new Chips(); scene.add(drops.mesh, chips.wood, chips.spark);
+  const drops = new Drops(stage.board.blood), chips = new Chips(); const fx = new Effects(); scene.add(drops.mesh, chips.wood, chips.spark, fx.group);
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 260), controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.dampingFactor = 0.07; controls.minDistance = 2.2; controls.maxDistance = 22; controls.maxPolarAngle = 1.52; controls.minPolarAngle = 0.25; controls.enablePan = false;
   const cam = new FightCam(camera, controls), world: World = { blood: drops, props: [], scene, sound: (n, p) => sound.play(n, p), chips: (a, d, n, k) => chips.burst(a, d, n, k), shake: (k) => { cam.shake = Math.min(1.4, cam.shake + k); } };
   let ratio = Math.min(devicePixelRatio, 2), sum = 0, frames = 0, wait = 0, rate = 0, limit = Infinity, rest = 0;
+  const kit = models(files, mats, clips, extra ? { eagle: extra[4].scene, staff: extra[5].scene, oval: extra[6] } : {}), arrows = new Arrows(kit); scene.add(arrows.group);
   return {
-    renderer, stage, scene, drops, chips, camera, controls, cam, world, models: models(files, mats, clips, extra ? { eagle: extra[4].scene, staff: extra[5].scene, oval: extra[6] } : {}), horses: extra && ({ roman: extra[0], german: extra[1] } as Record<Side, Horse>), towers: extra && ({ roman: extra[2].scene, german: extra[3].scene } as Record<Side, THREE.Group>),
+    renderer, stage, scene, drops, chips, fx, arrows, camera, controls, cam, world, models: kit, horses: extra && ({ roman: extra[0], german: extra[1] } as Record<Side, Horse>), towers: extra && ({ roman: extra[2].scene, german: extra[3].scene } as Record<Side, THREE.Group>),
+    /** Ein beweglicher Mann für eine Szene; `n` zählt, wenn derselbe zweimal gebraucht wird. */
+    fighter: (w: Who, n = 0) => fighter(w, false, n),
     get R() { return R; }, get G() { return G; },
     /** Wer kämpft gegen wen? `near` nimmt, wo vorhanden, die feine Fassung. */
     cast(r: Who, g: Who, near = false) { R.root.visible = G.root.visible = false; R = fighter(r, near); G = fighter(g, near); return { R, G }; }, fetchHeroes,
     /** Alles außer den Kämpfern: fallende Dinge, Blut, Splitter. */
-    debris(h: number) { stepProps(world.props, h, (n, p) => sound.play(n, p)); drops.step(h); chips.step(h); stage.board.blood.flush(); },
+    debris(h: number) { stepProps(world.props, h, (n, p) => sound.play(n, p)); drops.step(h); chips.step(h); arrows.step(h, (at) => { if (Math.random() < h * 26) fx.puff('fire', at, 1, 0.02); }); fx.step(h); stage.weather(fx.gloom, fx.flash); stage.board.blood.flush(); },
     sweep() { for (const p of world.props) p.o.removeFromParent(); world.props.length = 0; drops.clear(); },
     step(fight: Fight, t: number, dt: number) { const h = dt * fight.pace(t); fight.update(t + h, h); this.debris(h); return t + h; },
     get ratio() { return ratio; }, get rate() { return rate; },

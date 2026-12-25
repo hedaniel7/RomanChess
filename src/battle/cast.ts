@@ -15,7 +15,7 @@ export const ROLE: Record<Who, Role> = {
   eagle: { side: 'roman', stand: { weapon: 'blade', shield: true }, blade: 'gladius', pole: true }, priest: { side: 'german', stand: { weapon: 'spear', shield: false }, blade: 'knife' },
   agrippina: { side: 'roman', stand: BLADE, blade: 'dagger' }, thusnelda: { side: 'german', stand: BLADE, blade: 'long' },
   germanicus: { side: 'roman', stand: BLADE, blade: 'gladius' }, arminius: { side: 'german', stand: BLADE, blade: 'long' },
-  horseman: { side: 'roman', stand: { weapon: 'blade', shield: true }, blade: 'long', horse: true }, rider: { side: 'german', stand: FULL, blade: 'sax', horse: true },
+  horseman: { side: 'roman', stand: FULL, blade: 'long', horse: true }, rider: { side: 'german', stand: FULL, blade: 'sax', horse: true },
 };
 /** Springer reiten, Türme rollen, alle anderen gehen zu Fuß. */
 export const PLAYS: Record<Piece, Who | 'tower'> = { P: 'legionary', N: 'horseman', B: 'eagle', R: 'tower', Q: 'agrippina', K: 'germanicus', p: 'warrior', n: 'rider', b: 'priest', r: 'tower', q: 'thusnelda', k: 'arminius' };

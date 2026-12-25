@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { clamp, Man, newPose, smooth, type Clips } from './man.ts';
 import { readGait, stride, type Gait } from './gait.ts';
-import type { Role } from './cast.ts';
+import { ROLE, type Who } from './cast.ts';
 import { BLADES, gear, HEX, PILUM, SCUTUM, SPEAR, type Mats } from './gear.ts';
 import { Spring, Tracks } from './tracks.ts';
 import { bloodSkin, type BloodSkin } from './blood.ts';
@@ -24,12 +24,14 @@ export class Fighter {
   readonly jolt = { chest: new Spring(120, 11), twist: new Spring(130, 12), hip: new Spring(90, 12), shieldZ: new Spring(210, 15), shieldYaw: new Spring(150, 11), shieldPitch: new Spring(170, 12), hand: new Spring(180, 14), head: new Spring(140, 12) };
   shieldHeld = true; dead = 0; press = 0;
   /** Abstand vom Griff bis zum Treffpunkt auf der Waffe */ reach = 1; /** Ziel des Fußes bei Tritt und Stampfer */ kickAt: ((up: number, ahead: number) => THREE.Vector3) | null = null;
-  private off = V(); private impaled: { o: THREE.Object3D; bone: number; p: THREE.Vector3; q: THREE.Quaternion } | null = null; private run = 0; private sprint: Gait; private runW = 0;
+  private off = V(); /** Höhe über dem Boden, wenn es ihn durch die Luft schleudert. */ lift = 0; private impaled: { o: THREE.Object3D; bone: number; p: THREE.Vector3; q: THREE.Quaternion }[] = []; private run = 0; private sprint: Gait; private runW = 0;
   readonly blood: BloodSkin; readonly bladeBlood = { value: 0 }; readonly shieldBlood = { value: 0 }; private hipY = 1; private gone = 1;
   /** Punkt in der Welt, auf den die Waffenspitze gezogen wird, solange `lock` > 0. */
   target: ((u: number, v: number, depth: number) => THREE.Vector3) | null = null;
   readonly man: Man; readonly clips: Clips; private sax: boolean; private mats: Mats; scars: Scar[] = [];
-  constructor(man: Man, m: Mats, clips: Clips, role: Role) {
+  readonly who: Who;
+  constructor(man: Man, m: Mats, clips: Clips, who: Who) {
+    const role = ROLE[who]; this.who = who;
     const steel = BLADES[role.blade]; this.man = man; this.clips = clips; this.sax = role.blade === 'sax'; this.mats = m; this.poled = !!role.pole;
     this.root.add(man.group); this.blood = bloodSkin(man.mesh.material as THREE.MeshStandardMaterial);
     const r = man.kind === 'roman', make = r ? gear.pilum : gear.spear, own = bladeMats(m, this.bladeBlood), sm = shieldMats(m, this.shieldBlood);
@@ -38,7 +40,7 @@ export class Fighter {
     man.group.add(this.spear.whole, this.blade, this.sheath, this.shield); this.sprint = readGait(man, clips, 'sprint', 1.6, 4); this.reset();
   }
   reset() {
-    this.weapon = 'spear'; this.shieldHeld = true; this.dead = 0; this.fade(1); this.blood.reset(); this.bladeBlood.value = this.shieldBlood.value = 0; this.target = null; this.kickAt = null; this.impaled = null; this.press = 0; this.off.set(0, 0, 0); this.run = this.runW = 0; this.reach = this.length.spear; this.deathClip = null; this.steps = 0;
+    this.weapon = 'spear'; this.shieldHeld = true; this.dead = 0; this.fade(1); this.blood.reset(); this.bladeBlood.value = this.shieldBlood.value = 0; this.target = null; this.kickAt = null; for (const k of this.impaled) if (k.o.userData.arrow) k.o.removeFromParent(); this.impaled = []; this.lift = 0; this.press = 0; this.off.set(0, 0, 0); this.run = this.runW = 0; this.reach = this.length.spear; this.deathClip = null; this.steps = 0;
     for (const s of Object.values(this.jolt)) s.x = s.v = 0; this.man.forget();
     this.man.group.add(this.spear.whole, this.blade, this.shield); this.spear.whole.visible = true; for (const g of [this.spear.head, this.spear.shaft]) g.removeFromParent();
     this.shield.scale.setScalar(1); this.blade.scale.setScalar(1); this.wear([]); this.stuck.length = 0;
@@ -77,7 +79,7 @@ export class Fighter {
     for (const s of Object.values(j)) s.step(dt);
     const ahead = this.vel.x * Math.sin(this.yaw) + this.vel.z * Math.cos(this.yaw); const runTo = this.dead ? 0 : smooth(1.9, 2.8, ahead); this.runW = dt > 0 ? clamp(runTo, this.runW - dt * 6.5, this.runW + dt * 6.5) : runTo; // An- und Auslaufen braucht einen Moment
     this.run = (this.run + (dt * Math.max(0, ahead)) / this.sprint.span) % 1;
-    let landed = this.dead < 0.5 && this.runW < 0.5 && g('kick') < 0.1 && g('rise') < 0.02 ? this.stepFeet(t, dt) : false; const rise = Math.max(0, g('rise')); man.group.position.set(at.x, rise, at.z); man.group.rotation.y = this.yaw; man.group.updateMatrixWorld();
+    const rise = Math.max(0, g('rise')) + this.lift; let landed = this.dead < 0.5 && this.runW < 0.5 && g('kick') < 0.1 && rise < 0.02 ? this.stepFeet(t, dt) : false; man.group.position.set(at.x, rise, at.z); man.group.rotation.y = this.yaw; man.group.updateMatrixWorld();
     const inv = man.group.matrixWorld.clone().invert(), toLocal = (q: THREE.Vector3) => q.clone().applyMatrix4(inv), br = Math.sin(t * 2.6 + this.phase), sway = Math.sin(t * 1.1 + this.phase * 2), sway2 = Math.sin(t * 0.83 + this.phase);
     // Füße
     this.feet.forEach((f, n) => { const q = toLocal(f.at), u = clamp(f.t), lx = f.air ? (u < 0.55 ? 0.55 * Math.sin(Math.PI * Math.min(1, u / 0.55)) : -0.28 * Math.sin(Math.PI * ((u - 0.55) / 0.45))) : 0, back = q.z < -0.18 && !f.air ? clamp((-q.z - 0.18) * 1.5, 0, 0.5) : 0, pitch = lx + back; // hinterer Fuß steht auf dem Ballen
@@ -117,7 +119,7 @@ export class Fighter {
     if (this.shieldHeld) { man.held(0, false, a, q); this.shield.position.copy(a); this.shield.quaternion.copy(sq); if (fall > 0) this.shield.quaternion.slerp(q.multiply(HAND_TO_SHIELD), smooth(0, 0.35, fall)); }
     const w = this.weapon === 'blade' ? this.blade : this.weapon === 'spear' ? this.spear.whole : this.weapon === 'stub' ? this.spear.shaft : null;
     if (w) { man.held(1, R.over > 0.5, a, q); w.position.copy(a); { const y = R.dir.clone(), z = V(0, 0, 1).applyQuaternion(q); z.addScaledVector(y, -z.dot(y)).normalize(); w.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z)); if (fall > 0) w.quaternion.slerp(q, smooth(0, 0.35, fall)); } }
-    if (this.impaled) { const k = this.impaled; k.o.position.copy(k.p).applyQuaternion(man.q[k.bone]).add(man.pos[k.bone]); k.o.quaternion.copy(man.q[k.bone]).multiply(k.q); }
+    for (const k of this.impaled) { k.o.position.copy(k.p).applyQuaternion(man.q[k.bone]).add(man.pos[k.bone]); k.o.quaternion.copy(man.q[k.bone]).multiply(k.q); }
     const pq = man.q[man.i.pelvis], hang = man.kind === 'roman' ? { p: V(-0.205, 0.985, 0.045), q: E(0.16, 0, 0.09) } : this.sax ? { p: V(0.085, 1.045, 0.165), q: SAX_HANG.clone() } : { p: V(-0.15, 1.075, 0.15), q: E(0.05, 0, -Math.PI / 2 - 0.10) };
     man.point('pelvis', hang.p, this.sheath.position); this.sheath.quaternion.copy(pq).multiply(hang.q); if (man.kind === 'german') this.sheath.quaternion.multiply(E(0, Math.PI / 2, 0));
     if (this.weapon !== 'blade' && this.blade.parent === man.group) { const off = V(0, man.kind === 'roman' ? 0.0 : 0.0, 0).applyQuaternion(this.sheath.quaternion); this.blade.quaternion.copy(this.sheath.quaternion).multiply(man.kind === 'roman' ? E(0, 0, Math.PI) : new THREE.Quaternion()); this.blade.position.copy(this.sheath.position).add(off); if (man.kind === 'roman') this.blade.position.add(V(0, 0.14, 0).applyQuaternion(this.sheath.quaternion)); }
@@ -133,7 +135,7 @@ export class Fighter {
     need.x = Math.min(need.x, 0.42); need.y = Math.min(need.y, 0.45); for (const k of ['x', 'y', 'z'] as const) this.off[k] += (need[k] - this.off[k]) * (dt > 0 ? 1 - Math.exp(-dt * (need[k] > this.off[k] ? 34 : 8)) : 1);
   }
   /** Ein geworfener Speer steckt im Körper und fällt mit. */
-  impale(o: THREE.Object3D, bone: string, depth: number, dir: THREE.Vector3) { o.position.addScaledVector(dir, depth); o.updateMatrixWorld(true); this.man.group.attach(o); const b = this.man.i[bone], q = this.man.q[b].clone().invert(); this.impaled = { o, bone: b, p: o.position.clone().sub(this.man.pos[b]).applyQuaternion(q), q: q.multiply(o.quaternion) }; }
+  impale(o: THREE.Object3D, bone: string, depth: number, dir: THREE.Vector3) { o.position.addScaledVector(dir, depth); o.updateMatrixWorld(true); this.man.group.attach(o); const b = this.man.i[bone], q = this.man.q[b].clone().invert(); this.impaled.push({ o, bone: b, p: o.position.clone().sub(this.man.pos[b]).applyQuaternion(q), q: q.multiply(o.quaternion) }); }
   deathClip: { name: string; turn: number; shift: THREE.Vector3 } | null = null;
   /** Beim Fallen darf nichts unter die Platten geraten. */
   private ground() { const m = this.man; let low = 0; for (const b of ['handL', 'handR', 'loL', 'loR', 'caL', 'caR', 'foL', 'foR', 'head', 'spine3', 'pelvis', 'spine1']) { const r = b === 'head' ? 0.13 : b.startsWith('spine') || b === 'pelvis' ? 0.135 : b.startsWith('fo') || b.startsWith('hand') ? 0.045 : 0.065; low = Math.min(low, m.pos[m.i[b]].y - r); } if (low < 0) for (const p of m.pos) p.y -= low; }

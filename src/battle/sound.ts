@@ -16,6 +16,7 @@ export const sound = {
     if (n === 'swing') hiss(0, 0.22, 'bandpass', 420 * r(), 1500, 0.16 * p, 2);
     if (n === 'draw') { hiss(0, 0.26, 'bandpass', 2400, 5200, 0.22 * p, 3); tone(0.2, 3300, 3250, 0.4, 0.05 * p, 'triangle'); }
     if (n === 'fall') { tone(0, 95, 32, 0.3, 0.8 * p); hiss(0, 0.2, 'lowpass', 700, 120, 0.6 * p); hiss(0.02, 0.15, 'bandpass', 2500, 1500, 0.12 * p, 2); }
+    if (n === 'thunder') { hiss(0, 0.12, 'highpass', 5200, 1400, 1.1 * p); hiss(0.02, 0.5, 'lowpass', 2600, 240, 1.2 * p, 0.6); hiss(0.10, 2.4, 'lowpass', 420, 60, 1.1 * p, 0.7); tone(0, 90, 28, 1.6, 0.9 * p); hiss(0.7, 1.9, 'lowpass', 260, 50, 0.7 * p, 0.7); }
     if (n === 'drop') { tone(0, 230 * r(), 90, 0.12, 0.45 * p); hiss(0, 0.08, 'bandpass', 1600, 700, 0.4 * p); tone(0.09, 200 * r(), 90, 0.09, 0.2 * p); }
   },
 };

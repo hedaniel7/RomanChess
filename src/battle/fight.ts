@@ -16,7 +16,7 @@ import { CHANNELS } from './tracks.ts';
 /** Grundtempo: alles läuft um so viel schneller, als es aufgeschrieben ist. */
 const TEMPO = 1.18;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), clampN = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
-export type SoundName = 'wood' | 'metal' | 'crack' | 'flesh' | 'step' | 'swing' | 'draw' | 'fall' | 'drop';
+export type SoundName = 'wood' | 'metal' | 'crack' | 'flesh' | 'step' | 'swing' | 'draw' | 'fall' | 'drop' | 'thunder';
 export interface World { blood: Drops; sound(n: SoundName, power?: number): void; chips(at: THREE.Vector3, dir: THREE.Vector3, n: number, kind: 'wood' | 'spark'): void; props: Prop[]; scene: THREE.Object3D; shake(k: number): void }
 export interface Choice { winner: 'roman' | 'german'; seed: number; length?: 'short' | 'middle' | 'long'; opening?: string; end?: string; /** nur zum Prüfen: feste Folge aus Angriff und Antwort */ script?: [string, Answer, string?][]; /** halber Abstand der Felder, von denen aus sie beginnen */ start?: number; arms?: { roman?: Arms; german?: Arms } }
 export type Answer = 'block' | 'deflect' | 'back' | 'side' | 'parry' | 'graze' | 'open' | 'pilumBreaks' | 'chop' | 'stamp';
@@ -350,6 +350,8 @@ if (name === 'throwSpear') { t = this.throwSpear(A, t, this.pick<'deflect' | 'st
   walking(at: number) { const w = this.walk!, u = clampN((at - w.t0) / w.dur, 0, 1), s = (a: number, b: number) => { const k = clampN((at - w.t0 - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }, wrap = (x: number) => Math.atan2(Math.sin(x), Math.cos(x)), y = w.yaw0 + wrap(w.way - w.yaw0) * s(0, 0.4); return { at: w.from.clone().lerp(w.to, u * u * (3 - 2 * u)), yaw: y + wrap(w.yaw1 - y) * s(w.dur - 0.25, w.dur + 0.3) }; }
   /** Wo die beiden zum Zeitpunkt `at` stehen; die Wege sind geplant, also geht das auch für gleich. */
   where(at: number): [THREE.Vector3, THREE.Vector3] { const go = (F: Fighter, s: number) => (this.walk?.F === F && at >= this.walk.t0 ? this.walking(at).at : this.spot(F, s, at)); return [go(this.R, 1), go(this.G, -1)]; }
+  /** Narben im Schild des Siegers. */
+  get keepsakes() { return (this.choice.winner === 'roman' ? this.R : this.G).scars; }
   get spoils(): Arms { const F = this.choice.winner === 'roman' ? this.R : this.G; return { weapon: F.weapon === 'spear' ? 'spear' : 'blade', shield: F.shieldHeld }; }
   spot(F: Fighter, s: number, at: number) { const a = this.facing(at), d = V(Math.sin(a), 0, Math.cos(a)); return this.center.clone().addScaledVector(d, s * F.tracks.get('adv', at)).add(V(d.z, 0, -d.x).multiplyScalar(s * F.tracks.get('lat', at))); }
 
