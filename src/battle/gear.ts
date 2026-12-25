@@ -31,7 +31,7 @@ function splinters(b: Build, y: number, up: number, r: number, box: Box) { for (
 /** Schaft: Rundung der Zeichnung um den Stab legen */
 const wrap = (y0: number, y1: number) => (_x: number, y: number, _z: number, u: number): [number, number] => [0.12 + 0.76 * Math.abs(1 - 2 * ((u * 2) % 1)), 1 - (y - y0) / (y1 - y0)];
 
-export const PILUM = { tip: 0.98, butt: -1.02 }, SPEAR = { tip: 1.10, butt: -1.02 }, GLADIUS = { tip: 0.60 }, KNIFE = { tip: 0.32 };
+export const PILUM = { tip: 0.98, butt: -1.02 }, SPEAR = { tip: 1.10, butt: -1.02 }, GLADIUS = { tip: 0.60 }, KNIFE = { tip: 0.32 }, LONG = { tip: 0.82 }, DAGGER = { tip: 0.36 };
 /** Spitze und Richtung des verbogenen Eisens, damit es genau dort steckt, wo es eingedrungen ist. */
 const bent = (t: number) => { const b = Math.max(0, t - 0.35) ** 1.5 * 0.42; return new THREE.Vector3(b, 0.42 + t * 0.50 - b * 0.35, 0); };
 export const PILUM_BENT = (() => { const e = bent(1), d = e.clone().sub(bent(0.875)).normalize(); return { tip: e.clone().addScaledVector(d, 0.06), dir: d }; })();
@@ -121,4 +121,33 @@ function hex(m: Mats) {
   b.add(new THREE.CylinderGeometry(0.0125, 0.0125, 0.20, 8).rotateZ(Math.PI / 2), 'dull', A.pole, (x) => [0.5, 0.5 + x]); for (const x of [-1, 1]) b.add(new THREE.BoxGeometry(0.018, 0.03, 0.05).translate(x * 0.09, 0, 0.02), 'dull', A.pole);
   return b.done(m);
 }
-export const gear = { pilum, spear, gladius, scabbard, knife, knifeSheath, scutum, hex };
+/** Langes Schwert: Arminius, Thusnelda und die Reiter. */
+function long(m: Mats) {
+  const b = new Build(), grip = (_x: number, y: number, z: number): [number, number] => [0.5 + z * 9, clampUV((y + 0.08) / 0.14)];
+  b.add(leaf([[0.062, 0.0235], [0.12, 0.0235], [0.40, 0.0215], [0.64, 0.019], [0.76, 0.012], [0.82, 0.0004]], 0.0038), 'metal', A.blade, (_x, y, z) => [0.5 + z * 18, clampUV((y - 0.062) / 0.76)]);
+  b.add(lathe([[0.0125, -0.078], [0.0140, -0.05], [0.0128, -0.02], [0.0142, 0.012], [0.0125, 0.046]]).scale(0.8, 1, 1), 'dull', A.bind, grip);
+  b.add(new THREE.BoxGeometry(0.018, 0.014, 0.098).translate(0, 0.054, 0), 'metal', A.iron); b.add(lathe([[0, -0.112], [0.012, -0.108], [0.021, -0.095], [0.018, -0.080], [0, -0.076]]).scale(0.62, 1, 1.1), 'metal', A.iron);
+  return b.done(m);
+}
+/** Pugio: Agrippinas Dolch mit geschweifter Klinge. */
+function dagger(m: Mats) {
+  const b = new Build();
+  b.add(leaf([[0.052, 0.027], [0.095, 0.020], [0.165, 0.028], [0.26, 0.019], [0.36, 0.0004]], 0.0042), 'metal', A.blade, (_x, y, z) => [0.5 + z * 16, clampUV((y - 0.052) / 0.31)]);
+  b.add(lathe([[0.010, -0.052], [0.0135, -0.03], [0.0115, 0.0], [0.0135, 0.022], [0.011, 0.045]]).scale(0.8, 1, 1), 'dull', A.bind, (_x, y, z) => [0.5 + z * 9, clampUV((y + 0.05) / 0.1)]);
+  b.add(new THREE.BoxGeometry(0.018, 0.012, 0.074).translate(0, 0.050, 0), 'metal', A.iron); b.add(lathe([[0, -0.084], [0.010, -0.081], [0.018, -0.068], [0.013, -0.054], [0, -0.052]]).scale(0.7, 1, 1), 'metal', A.iron);
+  return b.done(m);
+}
+/** Ovaler Reiterschild, bemalt nach dem Blatt des römischen Reiters. */
+function oval(tex: THREE.Texture) {
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; const W = 0.255, H = 0.51, z0 = 0.055, dome = (x: number, y: number) => z0 - 0.05 * ((x / W) ** 2 * 0.6 + (y / H) ** 2 * 0.6), out = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 }), back = new THREE.MeshStandardMaterial({ color: '#6d4a2c', roughness: 0.9, side: THREE.BackSide }), iron = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.38, metalness: 0.85 });
+  const grid = new THREE.RingGeometry(0.001, 1, 40, 5), q = grid.attributes.position as THREE.BufferAttribute; for (let k = 0; k < q.count; k++) { const x = q.getX(k) * W, y = q.getY(k) * H; q.setXYZ(k, x, y, dome(x, y)); } grid.computeVertexNormals();
+  const uv = (g: THREE.BufferGeometry) => { const a = g.attributes.position as THREE.BufferAttribute, u = g.attributes.uv as THREE.BufferAttribute; for (let k = 0; k < a.count; k++) u.setXY(k, 0.5 + (a.getX(k) / W) * 0.49, 0.5 + (a.getY(k) / H) * 0.49); return g; };
+  const boss = uv(new THREE.SphereGeometry(0.072, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 0.8).translate(0, 0, z0)); uv(grid);
+  for (const [g, m] of [[grid, mat], [grid, back], [boss, iron]] as const) { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; out.add(o); } return out;
+}
+/** Der Legionsadler auf seiner Stange. Griff im Ursprung, das Ende steht 1,12 m darunter auf dem Boden. */
+function standard(m: Mats, eagle: THREE.Object3D) {
+  const b = new Build(); b.add(rod(0.0155, 0.0150, -1.08, 0.90, 12), 'dull', A.ash, wrap(-1.08, 0.90)); b.add(rod(0.007, 0.018, -1.12, -1.06, 8), 'metal', A.iron); const out = b.done(m); eagle.position.y = 0.885; out.add(eagle); return out;
+}
+export const gear = { pilum, spear, gladius, scabbard, knife, knifeSheath, scutum, hex, long, dagger, oval, standard };
+export const BLADES = { gladius: { make: gladius, tip: GLADIUS.tip, sheath: scabbard }, knife: { make: knife, tip: KNIFE.tip, sheath: knifeSheath }, long: { make: long, tip: LONG.tip, sheath: null }, dagger: { make: dagger, tip: DAGGER.tip, sheath: null } };

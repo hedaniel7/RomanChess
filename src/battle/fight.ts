@@ -7,6 +7,7 @@ import type { Fighter, Place, Prop } from './fighter.ts';
 import type { Drops } from './blood.ts';
 import { Tracks, type Values } from './tracks.ts';
 import { ATTACKS, guardOf, READY, RUN, type Attack, type Pose, type Style } from './book.ts';
+import { FULL, type Arms } from './cast.ts';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), clampN = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 export type SoundName = 'wood' | 'metal' | 'crack' | 'flesh' | 'step' | 'swing' | 'draw' | 'fall' | 'drop';
@@ -18,8 +19,8 @@ interface Side { F: Fighter; T: Tracks; s: 1 | -1; foe: Side; weapon: 'spear' | 
 interface Flight { o: THREE.Object3D; from: THREE.Vector3; to: () => THREE.Vector3; t0: number; t1: number; tip: number; arc: number; land: (dir: THREE.Vector3) => void }
 
 /** Was ein Mann bei sich trägt. Bleibt von Kampf zu Kampf erhalten: wer seinen Speer verliert, kämpft mit der Klinge weiter. */
-export interface Arms { weapon: 'spear' | 'blade'; shield: boolean }
-export const FULL: Arms = { weapon: 'spear', shield: true };
+export type { Arms };
+export { FULL };
 export class Fight {
   length = 0; hit = 0; readonly story: string[] = []; /** Zeitpunkte der Treffer, zum Prüfen */ readonly marks: [number, string][] = []; readonly choice: Choice; readonly R: Fighter; readonly G: Fighter; readonly axis: number; readonly center: THREE.Vector3;
   private events: { t: number; f: () => void }[] = []; private done = 0; private spin = new Tracks({}); private slow: [number, number, number][] = []; private w: World; private rnd: () => number; private a: Side; private b: Side; private flights: Flight[] = []; private sorted = false;

@@ -1,19 +1,13 @@
 #!/bin/sh
-# Aus Meshy-Modell + Zeichnungen werden bemalte, bewegliche Männer in public/battle/.
-# Im Arbeitsordner (nicht im Repo) muss input/ liegen: roman.fbx, german.fbx (Meshy, Meshy 6 Lite),
-# roman-sheet.png, german-sheet.png, roman-gear.png, german-gear.png (die Blätter aus vision/ in voller Größe).
-# Bewegungen: einmal `node unpack-motions.mjs <mesh2motion-app>` und `python3 motions.py` (CC0), ergibt clips.npz.
-# Braucht: pip install bpy numpy scipy opencv-python-headless trimesh embreex rtree xatlas ; gcc
+# Aus den Rodin-Modellen in figures/ werden leichte, bewegliche Figuren in public/battle/.
+# Aufruf in einem leeren Arbeitsordner: sh …/tools/men/build.sh
+# Braucht: pip install bpy numpy scipy opencv-python-headless trimesh embreex rtree xatlas ; gcc ; npm i @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer sharp (im Arbeitsordner)
+# Neue Figur: Blatt zeichnen lassen, mit cutout.py oder cutall.py zerschneiden, bei Rodin (Gen-2.5-Max, drei Ansichten) erzeugen, Skelett „human“ dazu, mit shrink.mjs nach figures/ legen, in figures.py eintragen.
+# Bewegungen (nur bei Änderungen): node unpack-motions.mjs <mesh2motion-app> ; python3 motions.py ; python3 clips.py. Waffenbilder: atlas.py mit den Ausrüstungsblättern.
 set -e
-T=$(cd "$(dirname "$0")" && pwd)
-gcc -O3 -march=native -ffast-math -shared -fPIC -o rast.so "$T/rast.c" -lm
-python3 "$T/load.py"            # FBX aufrecht, in Metern
-python3 "$T/ao.py"              # weiche Verschattung
-python3 "$T/warp.py"            # Zeichnungen passgenau auf den Umriss ziehen
-python3 "$T/shell.py"           # unsichtbares Inneres entfernen
-python3 "$T/low.py"             # leichte Fassungen: Kämpfer und Reihen
-for n in roman german; do python3 "$T/bake.py" $n; python3 "$T/bake.py" $n far; done
-python3 "$T/tex.py"; python3 "$T/tex.py" far
-python3 "$T/rig.py"             # Skelett, starre Schulterplatten, Finger, Rock
-python3 "$T/atlas.py"           # Ausrüstung aus den Blättern
-python3 "$T/export.py"          # GLB + Bewegungen
+T=$(cd "$(dirname "$0")" && pwd); export PYTHONPATH="$T"; mkdir -p work out
+cp "$T/unpack.mjs" . ; for f in "$T"/../../figures/*.glb; do node unpack.mjs "$f" "$(basename "$f" .glb)"; done
+python3 "$T/skin.py"                      # Gelenke prüfen, Gewichte neu, Finger, Rock
+for n in legionary warrior; do python3 "$T/lighten.py" $n; python3 "$T/pack.py" $n; done            # fein, für Kämpfe aus der Nähe
+for n in legionary horseman eagle germanicus agrippina warrior rider priest arminius thusnelda; do python3 "$T/lighten.py" $n far; python3 "$T/pack.py" $n far; done
+python3 "$T/things.py"                    # Pferde mit Gangarten, Türme mit Rädern, Adler, Stab

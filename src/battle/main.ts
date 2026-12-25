@@ -12,7 +12,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 async function start() {
-  const th = await openTheater($('view'), (k) => { $('bar').style.transform = `scaleX(${k})`; }, still), { renderer, stage, scene, R, G, camera, controls, cam } = th;
+  const th = await openTheater($('view'), (k) => { $('bar').style.transform = `scaleX(${k})`; }, still, false), { renderer, stage, scene, R, G, camera, controls, cam } = th;
   const ranks = makeRanks(th.models); scene.add(ranks.group);
   let fight!: Fight, t = 0, winner: Side | 'any' = 'any', count = 0, last = -1;
   const mid = () => R.pos.clone().add(G.pos).multiplyScalar(0.5).setY(0.98);

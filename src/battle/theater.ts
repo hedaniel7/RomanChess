@@ -11,28 +11,37 @@ import { Fighter } from './fighter.ts';
 import { readGait } from './gait.ts';
 import { gearMaterials } from './gear.ts';
 import { Man, readClips } from './man.ts';
-import { models, Soldier } from './soldier.ts';
+import { ROLE, type Side, type Who } from './cast.ts';
+import type { Horse } from './mount.ts';
+import { models, own } from './soldier.ts';
 import { sound } from './sound.ts';
 import { makeStage } from './stage.ts';
 
 /** Bilder über <img> laden statt über fetch: läuft auch dort, wo die Seite nichts nachladen darf. */
 const plainImages = (parser: { textureLoader: unknown; options: { manager?: THREE.LoadingManager } }) => { parser.textureLoader = new THREE.TextureLoader(parser.options.manager); return { name: 'plain-images' }; };
-type Scene = { scene: THREE.Group };
+const PAWNS: Who[] = ['legionary', 'warrior'], ALL = Object.keys(ROLE) as Who[];
 
-export async function openTheater(view: HTMLElement, progress: (k: number) => void, still = false) {
+export async function openTheater(view: HTMLElement, progress: (k: number) => void, still = false, chess = true) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: still });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; view.appendChild(renderer.domElement);
-  let part = 0; const glb = async (n: string) => { const g = await new GLTFLoader().register(plainImages as never).parseAsync(await (await fetch(asset(n))).arrayBuffer(), ''); progress((part += 0.2)); return g as unknown as Scene; };
-  const [gr, gg, fr, fg, head, bin, gearTex] = await Promise.all([glb('roman.glb'), glb('german.glb'), glb('roman_far.glb'), glb('german_far.glb'), fetch(asset('clips.json')).then((r) => r.json()), fetch(asset('clips.bin')).then((r) => r.arrayBuffer()), new THREE.TextureLoader().loadAsync(asset('gear.webp'))]); progress((part += 0.2));
-  const stage = makeStage(renderer), { scene } = stage, mats = gearMaterials(gearTex), clips = readClips(head, bin);
-  const mr = new Man(gr, 'roman'), mg = new Man(gg, 'german'); Soldier.gait = { roman: readGait(mr, clips, 'walk', 0.9, 2.2), german: readGait(mg, clips, 'walk', 0.9, 2.2) };
-  const R = new Fighter(mr, mats, clips), G = new Fighter(mg, mats, clips); scene.add(R.root, G.root);
+  const who = chess ? ALL : PAWNS, total = who.length + (chess ? 6 : 2) + 3; let part = 0; const step = <T>(p: Promise<T>) => p.then((x) => { progress(++part / total); return x; });
+  const glb = (n: string) => step((async () => (await new GLTFLoader().register(plainImages as never).parseAsync(await (await fetch(asset(n + '.glb'))).arrayBuffer(), '')) as unknown as Horse)()), image = (n: string) => step(new THREE.TextureLoader().loadAsync(asset(n)));
+  /** Die feinen Fassungen braucht nur, wer Kämpfe aus der Nähe sieht. */
+  const heroes: Partial<Record<Who, THREE.Group>> = {}; let closer: Promise<void> | null = null; const fetchHeroes = () => (closer ??= Promise.all(PAWNS.map(async (w) => { heroes[w] = (await glb(w)).scene; })).then(() => {}));
+  const [far, [head, bin, gearTex], extra] = await Promise.all([Promise.all(who.map(async (w) => [w, (await glb(w + '_far')).scene] as const)), Promise.all([step(fetch(asset('clips.json')).then((r) => r.json())), step(fetch(asset('clips.bin')).then((r) => r.arrayBuffer())), image('gear.webp')]), chess ? Promise.all([glb('horse_roman'), glb('horse_german'), glb('tower_roman'), glb('tower_german'), glb('eagle'), glb('staff'), image('oval.webp')]) : fetchHeroes().then(() => null)]);
+  const files = Object.fromEntries(far) as Partial<Record<Who, THREE.Group>>, stage = makeStage(renderer), { scene } = stage, mats = gearMaterials(gearTex), clips = readClips(head, bin);
+  // Kämpfer entstehen, wenn man sie braucht, und bleiben dann bereit
+  const troupe = new Map<string, Fighter>(), fighter = (w: Who, near: boolean) => { const src = near ? heroes[w] : undefined, key = w + (src ? '!' : ''); let f = troupe.get(key); if (!f) { f = new Fighter(new Man({ scene: own(src ?? files[w]!) }, ROLE[w].side), mats, clips, ROLE[w]); f.root.visible = false; scene.add(f.root); troupe.set(key, f); } return f; };
+  let R = fighter('legionary', !chess), G = fighter('warrior', !chess);
   const drops = new Drops(stage.board.blood), chips = new Chips(); scene.add(drops.mesh, chips.wood, chips.spark);
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 260), controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.dampingFactor = 0.07; controls.minDistance = 2.2; controls.maxDistance = 22; controls.maxPolarAngle = 1.52; controls.minPolarAngle = 0.25; controls.enablePan = false;
   const cam = new FightCam(camera, controls), world: World = { blood: drops, props: [], scene, sound: (n, p) => sound.play(n, p), chips: (a, d, n, k) => chips.burst(a, d, n, k), shake: (k) => { cam.shake = Math.min(1.4, cam.shake + k); } };
   let ratio = Math.min(devicePixelRatio, 2), sum = 0, frames = 0, wait = 0, rate = 0, limit = Infinity, rest = 0;
   return {
-    renderer, stage, scene, R, G, drops, chips, camera, controls, cam, world, models: models({ roman: fr.scene, german: fg.scene }, mats, clips),
+    renderer, stage, scene, drops, chips, camera, controls, cam, world, models: models(files, mats, clips, extra ? { eagle: extra[4].scene, staff: extra[5].scene, oval: extra[6] } : {}), horses: extra && ({ roman: extra[0], german: extra[1] } as Record<Side, Horse>), towers: extra && ({ roman: extra[2].scene, german: extra[3].scene } as Record<Side, THREE.Group>),
+    get R() { return R; }, get G() { return G; },
+    /** Wer kämpft gegen wen? `near` nimmt, wo vorhanden, die feine Fassung. */
+    cast(r: Who, g: Who, near = false) { R.root.visible = G.root.visible = false; R = fighter(r, near); G = fighter(g, near); return { R, G }; }, fetchHeroes,
     /** Alles außer den Kämpfern: fallende Dinge, Blut, Splitter. */
     debris(h: number) { stepProps(world.props, h, (n, p) => sound.play(n, p)); drops.step(h); chips.step(h); stage.board.blood.flush(); },
     sweep() { for (const p of world.props) p.o.removeFromParent(); world.props.length = 0; drops.clear(); },

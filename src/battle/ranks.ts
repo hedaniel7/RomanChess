@@ -5,7 +5,7 @@ import { Soldier, type Models, type Side } from './soldier.ts';
 
 export function makeRanks(m: Models) {
   const group = new THREE.Group(), all: { s: Soldier; col: number; gone: boolean; hide: boolean }[] = []; let turn = 0;
-  for (const kind of ['roman', 'german'] as const) for (let c = 0; c < 8; c++) { const seed = (c * 7.31 + (kind === 'roman' ? 0 : 3.7)) % 10, s = new Soldier(m, kind, seed); s.stand(new THREE.Vector3((c - 3.5) * SQ, 0, (kind === 'roman' ? 2.5 : -2.5) * SQ + Math.sin(seed * 5) * 0.06)); group.add(s.group); all.push({ s, col: c, gone: false, hide: false }); }
+  for (const kind of ['roman', 'german'] as const) for (let c = 0; c < 8; c++) { const seed = (c * 7.31 + (kind === 'roman' ? 0 : 3.7)) % 10, s = new Soldier(m, kind === 'roman' ? 'legionary' : 'warrior', seed); s.stand(new THREE.Vector3((c - 3.5) * SQ, 0, (kind === 'roman' ? 2.5 : -2.5) * SQ + Math.sin(seed * 5) * 0.06)); group.add(s.group); all.push({ s, col: c, gone: false, hide: false }); }
   return {
     group,
     /** Pro Bild nur ein paar Männer neu rechnen, das genügt für ruhiges Stehen. */

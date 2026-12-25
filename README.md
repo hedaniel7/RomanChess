@@ -33,9 +33,9 @@ npm test
 
 ## Probe: Schach mit echten Kämpfen (Branch `battle-test`)
 
-`npm run dev`, dann `/schlacht.html` öffnen: das ganze Spiel, Bauern sind lebendige Männer und kämpfen, wenn einer den anderen schlägt. `/battle.html` zeigt nur Kämpfe, einen nach dem anderen. `npm run build:battle` legt das Spiel nach `dist-battle/`, mit `PAGE=battle.html` davor die Kampfseite. Neue Männer baut `tools/men/build.sh` aus Meshy-Modell und Zeichnung.
+`npm run dev`, dann `/schlacht.html` öffnen: das ganze Spiel mit lebendigen Armeen. Schlägt jemand zu Fuß einen anderen zu Fuß, wird gekämpft; Springer reiten, Türme rollen. `/battle.html` zeigt nur Kämpfe, einen nach dem anderen. `npm run build:battle` legt das Spiel nach `dist-battle/`, mit `PAGE=battle.html` davor die Kampfseite. Die Figuren in `public/battle/` baut `tools/men/build.sh` aus den Modellen in `figures/`. `src/battle/cast.ts` legt fest, wer welche Figur spielt und was er trägt.
 
-Figuren erstellt mit [Meshy](https://www.meshy.ai), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), bearbeitet. Fallbewegungen aus [Mesh2Motion](https://github.com/scottpetrovic/mesh2motion-app), CC0.
+Figuren nach eigenen Zeichnungen, mit [Rodin](https://hyper3d.ai) modelliert (bezahlter Plan, gewerbliche Nutzung erlaubt). Fallbewegungen aus [Mesh2Motion](https://github.com/scottpetrovic/mesh2motion-app), CC0.
 
 ## Dateien, Zentrum zuerst
 

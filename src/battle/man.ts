@@ -8,12 +8,11 @@ export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 /** Finger: Name, Krümmung in lockerer Hand, Anteil an der Faust */
 const FINGERS: [string, number, number][] = [['ind', 0.08, 0.96], ['mid', 0.18, 1], ['rin', 0.27, 1.02], ['lit', 0.34, 1.06]];
-const THUMB = { roman: [-0.25, 0.20, 0.1, -0.75], german: [-0.30, 0.30, 0.1, -0.85] };
 const S = ['L', 'R'] as const, ID = new THREE.Quaternion();
 
 /** Griff einer Hand: Punkt, Richtung des Schafts (Daumenseite), Ellbogenrichtung. `over` = Daumen zeigt vom Ziel weg (Speer über der Schulter). */
 export interface Hold { at: V3; dir: V3; elbow: V3; grip: number; over: number }
-export interface Pose { hip: V3; hipQ: Q4; chestQ: Q4; headQ: Q4; foot: [V3, V3]; footQ: [Q4, Q4]; toe: [number, number]; hold: [Hold, Hold] }
+export interface Pose { hip: V3; hipQ: Q4; chestQ: Q4; headQ: Q4; foot: [V3, V3]; footQ: [Q4, Q4]; toe: [number, number]; hold: [Hold, Hold]; /** sitzt auf einem Pferd: Knie nach außen */ astride?: boolean }
 export const newPose = (): Pose => ({ hip: v(0, 1, 0), hipQ: new THREE.Quaternion(), chestQ: new THREE.Quaternion(), headQ: new THREE.Quaternion(), foot: [v(), v()], footQ: [new THREE.Quaternion(), new THREE.Quaternion()], toe: [0, 0],
   hold: [0, 1].map(() => ({ at: v(), dir: v(0, 0, 1), elbow: v(0, -1, -0.4), grip: 1, over: 0 })) as [Hold, Hold] });
 
@@ -33,24 +32,24 @@ export function readClips(head: { bones: string[]; clips: Record<string, { n: nu
   return { bones: head.bones, get: (n) => made[n] };
 }
 
-interface ArmState { elbow: V3; rel: Q4; hand: Q4; roll: number; fresh: boolean }
-const armState = (): ArmState => ({ elbow: new THREE.Vector3(), rel: new THREE.Quaternion(), hand: new THREE.Quaternion(), roll: 0, fresh: true });
+interface ArmState { elbow: V3; /** Zwischenstufen der Glättung */ elbow1: V3; rel1: Q4; rel: Q4; hand: Q4; roll: number; fresh: boolean }
+const armState = (): ArmState => ({ elbow: new THREE.Vector3(), elbow1: new THREE.Vector3(), rel1: new THREE.Quaternion(), rel: new THREE.Quaternion(), hand: new THREE.Quaternion(), roll: 0, fresh: true });
 export class Man {
   readonly group = new THREE.Group(); // steht auf dem Boden, Blick +z
   readonly mesh: THREE.SkinnedMesh;
   readonly names: string[]; readonly i: Record<string, number> = {};
   readonly rest: V3[]; readonly pos: V3[]; readonly q: Q4[];
-  private bones: THREE.Bone[]; private tips: Record<string, V3> = {};
-  readonly gripRest: [V3, V3]; hipDrop = 0; private apronA = 0; private apronV = 0;
-  lateral = v(0, 0, 1);
+  private bones: THREE.Bone[]; private tips: Record<string, V3> = {}; private long = false; /** Größe gegenüber einem Mann von 1,80 m. */ size = 1; /** Beinlänge und Höhe des Beckens über den Hüftgelenken. */ leg = 0.84; seat = 0.045;
+  readonly gripRest: [V3, V3]; 
   readonly kind: 'roman' | 'german';
   constructor(gltf: { scene: THREE.Group }, kind: 'roman' | 'german') {
     this.kind = kind;
     let m!: THREE.SkinnedMesh; gltf.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) m = o as THREE.SkinnedMesh; });
     this.mesh = m; this.bones = m.skeleton.bones; this.names = this.bones.map((b) => b.name); this.names.forEach((n, k) => (this.i[n] = k));
     this.rest = this.bones.map((b) => b.position.clone()); this.pos = this.rest.map((p) => p.clone()); this.q = this.rest.map(() => new THREE.Quaternion());
-    for (const [k, p] of Object.entries((m.userData.tips ?? {}) as Record<string, number[]>)) this.tips[k] = v(p[0], p[1], p[2]);
-    this.gripRest = kind === 'roman' ? [v(0.303, 0.865, 0.002), v(-0.303, 0.865, 0.002)] : [v(0.283, 0.863, 0.052), v(-0.283, 0.863, 0.052)];
+    const body = m.userData as { tips: Record<string, number[]>; scale: number; long: boolean }; // Maße aus tools/men/skin.py
+    for (const [k, p] of Object.entries(body.tips)) this.tips[k] = v(p[0], p[1], p[2]);
+    this.gripRest = [this.tips.gripL, this.tips.gripR]; this.long = body.long; this.size = body.scale; const at = (b: string) => this.rest[this.i[b]]; this.leg = at('thL').distanceTo(at('caL')) + at('caL').distanceTo(at('foL')); this.seat = this.rest[0].y - at('thL').y;
     this.group.add(gltf.scene); m.frustumCulled = false; m.castShadow = m.receiveShadow = true;
     const mat = m.material as THREE.MeshStandardMaterial; if (mat.map) mat.map.anisotropy = 6;
   }
@@ -70,7 +69,7 @@ export class Man {
     this.trunk();
     S.forEach((s, n) => {
       // Beine
-      const kq = p.footQ[n].clone().slerp(p.hipQ, 0.45), pole = v(n ? -0.10 : 0.10, 0, 1).applyQuaternion(kq);
+      const kq = p.footQ[n].clone().slerp(p.hipQ, 0.45), pole = v(n ? -0.10 : 0.10, 0, 1).applyQuaternion(kq); if (p.astride) pole.set(n ? -0.75 : 0.75, 0.2, 1).applyQuaternion(p.hipQ);
       this.child('pelvis', 'th' + s); this.limb('th' + s, 'ca' + s, 'fo' + s, p.foot[n], pole, v(0, 0, 1)); q[i['fo' + s]].copy(p.footQ[n]); q[i['ba' + s]].copy(p.footQ[n]).multiply(new THREE.Quaternion().setFromAxisAngle(v(1, 0, 0), -p.toe[n]));
       // Arme: Schulter geht mit, dann Hand so drehen, dass das Handgelenk möglichst gerade bleibt
       const h = p.hold[n], cl = i['clav' + s], sh = this.rest[i['up' + s]].clone().sub(this.rest[cl]); this.child('spine3', 'clav' + s);
@@ -85,9 +84,9 @@ export class Man {
       const arm = this.arms[n], place = (pole: V3, times: number) => { let bend = 0; for (let r = 0; r < times; r++) { wrist.copy(at).sub(off.copy(g0).applyQuaternion(hq)); this.limb('up' + s, 'lo' + s, 'hand' + s, wrist, pole, v(0, 0, -1)); bend = this.wrist(q[lo], pos[hi].clone().sub(pos[lo]).normalize(), thumb, n, hq); } return bend; }, wrist = v(), off = v();
       const axis = at.clone().sub(this.pos[i['up' + s]]).normalize(), from = arm.fresh ? q[lo].clone() : arm.hand; let sum = 0, best = 0; for (const a of [-0.75, -0.4, 0, 0.4, 0.75]) { hq.copy(from); const w = Math.exp(-(place(h.elbow.clone().applyAxisAngle(axis, a), 3) + a * a * 0.55) * 6); sum += w; best += w * a; }
       // Der Arm hat ein Gedächtnis: Ellbogen und Hand gehen auf die neue Lösung zu, statt zu ihr zu springen. Sonst wechselt er zwischen zwei gleich guten Haltungen hin und her und die Waffe zittert.
-      const chest = p.chestQ.clone().invert(), want = h.elbow.clone().applyAxisAngle(axis, best / sum); want.addScaledVector(axis, -want.dot(axis)).normalize().applyQuaternion(chest); const e = arm.fresh ? 1 : 1 - Math.exp(-dt * 16), k = arm.fresh ? 1 : 1 - Math.exp(-dt * 22);
-      if (want.dot(arm.elbow) < -0.98) want.add(v(0, -0.4, -0.2)); const el = arm.fresh ? want : arm.elbow.clone().lerp(want, e); el.normalize(); this.next[n].elbow.copy(el); el.applyQuaternion(p.chestQ);
-      hq.copy(from); place(el, 3); this.next[n].roll = this.roll; const rel = q[lo].clone().invert().multiply(hq); if (!arm.fresh) rel.copy(arm.rel.clone().slerp(rel, k)); this.next[n].rel.copy(rel);
+      const chest = p.chestQ.clone().invert(), want = h.elbow.clone().applyAxisAngle(axis, best / sum); want.addScaledVector(axis, -want.dot(axis)).normalize().applyQuaternion(chest); const e = arm.fresh ? 1 : 1 - Math.exp(-dt * 26), k = arm.fresh ? 1 : 1 - Math.exp(-dt * 34); // zweimal glätten: das löscht auch schnelles Hin und Her zwischen zwei Lösungen
+      if (want.dot(arm.elbow) < -0.98) want.add(v(0, -0.4, -0.2)); const e1 = arm.fresh ? want.clone() : arm.elbow1.clone().lerp(want, e).normalize(), el = arm.fresh ? want : arm.elbow.clone().lerp(e1, e); el.normalize(); this.next[n].elbow1.copy(e1); this.next[n].elbow.copy(el); el.applyQuaternion(p.chestQ);
+      hq.copy(from); place(el, 3); this.next[n].roll = this.roll; const rel = q[lo].clone().invert().multiply(hq); if (!arm.fresh) { rel.copy(arm.rel1.clone().slerp(rel, k)); this.next[n].rel1.copy(rel); rel.copy(arm.rel.clone().slerp(rel, k)); } else this.next[n].rel1.copy(rel); this.next[n].rel.copy(rel);
       // Haltung der Hand steht fest, jetzt nur noch den Griff genau an seinen Ort bringen
       hq.copy(q[lo]).multiply(rel); for (let r = 0; r < 5; r++) { this.limb('up' + s, 'lo' + s, 'hand' + s, wrist.copy(at).sub(off.copy(g0).applyQuaternion(hq)), el, v(0, 0, -1)); hq.copy(q[lo]).multiply(rel); } this.next[n].hand.copy(hq);
     });
@@ -115,30 +114,29 @@ export class Man {
     this.fk();
   }
   fk() { this.trunk(); for (const s of S) { this.child('spine3', 'clav' + s); this.child('clav' + s, 'up' + s); this.child('up' + s, 'lo' + s); this.child('lo' + s, 'hand' + s); this.child('pelvis', 'th' + s); this.child('th' + s, 'ca' + s); this.child('ca' + s, 'fo' + s); } }
-  /** Hilfsknochen (Unterarmdrehung, Finger, Schulterplatten, Rock) und Übergabe an die Grafikkarte. */
+  /** Hilfsknochen (Unterarmdrehung, Finger, Rock) und Übergabe an die Grafikkarte. */
   finish(grip: [number, number], dt = 0) {
-    this.next.forEach((x, n) => { const a = this.arms[n]; a.elbow.copy(x.elbow); a.rel.copy(x.rel); a.hand.copy(x.hand); a.roll = x.roll; a.fresh = false; });
-    const { q, i, pos } = this, t = new THREE.Quaternion(), pi = q[i.pelvis].clone().invert(); let front = 0;
+    this.next.forEach((x, n) => { const a = this.arms[n]; a.elbow.copy(x.elbow); a.elbow1.copy(x.elbow1); a.rel1.copy(x.rel1); a.rel.copy(x.rel); a.hand.copy(x.hand); a.roll = x.roll; a.fresh = false; });
+    const { q, i, pos } = this, t = new THREE.Quaternion(), pi = q[i.pelvis].clone().invert();
     S.forEach((s, n) => {
       const lo = q[i['lo' + s]], ha = q[i['hand' + s]], tw = i['tw' + s], ax = this.rest[i['hand' + s]].clone().sub(this.rest[i['lo' + s]]).normalize();
       // nur die Drehung um die Unterarmachse, zur Hälfte
       t.copy(lo).invert().multiply(ha); const d = t.x * ax.x + t.y * ax.y + t.z * ax.z; let an = 2 * Math.atan2(d, t.w); if (an > Math.PI) an -= 2 * Math.PI; if (an < -Math.PI) an += 2 * Math.PI;
       q[tw].copy(lo).multiply(t.setFromAxisAngle(ax, an * 0.55)); this.child('lo' + s, 'tw' + s);
       this.child('fo' + s, 'ba' + s); const sg = n ? 1 : -1, g = grip[n];
-      const R = this.kind === 'roman', c1 = R ? 0.75 : 0.70, c2 = R ? 0.52 : 0.85;
-      FINGERS.forEach(([f, loose, tight]) => { const a1 = g * c1 * tight + (1 - g) * loose, a2 = g * c2 * tight + (1 - g) * loose * 1.3; q[i[f + '1' + s]].copy(ha).multiply(t.setFromAxisAngle(v(0, 0, 1), sg * a1)); this.child('hand' + s, f + '1' + s); q[i[f + '2' + s]].copy(q[i[f + '1' + s]]).multiply(t.setFromAxisAngle(v(0, 0, 1), sg * a2)); this.child(f + '1' + s, f + '2' + s); });
-      q[i['thu' + s]].copy(ha).multiply(t.setFromEuler(new THREE.Euler(g * THUMB[this.kind][0], 0, sg * g * THUMB[this.kind][1]))); this.child('hand' + s, 'thu' + s); q[i['thu2' + s]].copy(q[i['thu' + s]]).multiply(t.setFromEuler(new THREE.Euler(g * THUMB[this.kind][2], 0, sg * g * THUMB[this.kind][3]))); this.child('thu' + s, 'thu2' + s);
-      // Schulterplatten: starr, jede dreht nur einen Teil mit
-      const ch = q[i.spine3], arm = ch.clone().invert().multiply(q[i['up' + s]]), turn = 2 * Math.acos(clamp(Math.abs(arm.w))), cap = turn > 1.5 ? 1.5 / turn : 1;
-      [0.14, 0.34, 0.54, 0.74].forEach((f, k) => { const b = i[`lam${k + 2}${s}`]; q[b].copy(ch).multiply(t.copy(ID).slerp(arm, f * cap)); pos[b].copy(pos[i['up' + s]]); });
+      // Finger krümmen sich um die Knöchellinie der Hand, der Daumen legt sich von vorn darüber
+      const knuckle = this.tips['axis' + s], c1 = 1.00, c2 = 1.25;
+      FINGERS.forEach(([f, loose, tight]) => { const a1 = g * c1 * tight + (1 - g) * loose, a2 = g * c2 * tight + (1 - g) * loose * 1.3; q[i[f + '1' + s]].copy(ha).multiply(t.setFromAxisAngle(knuckle, sg * a1)); this.child('hand' + s, f + '1' + s); q[i[f + '2' + s]].copy(q[i[f + '1' + s]]).multiply(t.setFromAxisAngle(knuckle, sg * a2)); this.child(f + '1' + s, f + '2' + s); });
+      q[i['thu' + s]].copy(ha).multiply(t.setFromEuler(new THREE.Euler(g * -0.28, 0, sg * g * 0.25))); this.child('hand' + s, 'thu' + s); q[i['thu2' + s]].copy(q[i['thu' + s]]).multiply(t.setFromEuler(new THREE.Euler(g * 0.1, 0, sg * g * -0.80))); this.child('thu' + s, 'thu2' + s);
       // Rock: vorn folgt nur dem Bein, das nach vorn geht, hinten umgekehrt
-      const leg = pi.clone().multiply(q[i['th' + s]]), dz = v(0, -1, 0).applyQuaternion(leg).z; front = Math.max(front, dz);
+      const leg = pi.clone().multiply(q[i['th' + s]]), dz = v(0, -1, 0).applyQuaternion(leg).z;
+      if (this.long) { // Ein Kleid hängt bis zum Knöchel: es folgt der Linie Hüfte–Fuß, nicht nur dem Oberschenkel
+        const h = pos[i['th' + s]], d = pos[i['fo' + s]].clone().sub(h).applyQuaternion(pi), r = this.rest[i['fo' + s]].clone().sub(this.rest[i['th' + s]]), a = Math.atan2(d.z, -d.y) - Math.atan2(r.z, -r.y), k = Math.atan2(dz, Math.sqrt(Math.max(0.01, 1 - dz * dz))) * 0.55, side = clamp(Math.atan2(d.x, -d.y) - Math.atan2(r.x, -r.y), -0.5, 0.5) * 0.5;
+        const put = (b: string, x: number) => { q[i[b]].copy(q[i.pelvis]).multiply(t.setFromEuler(new THREE.Euler(-clamp(x, -0.9, 0.9), 0, side))); this.child('pelvis', b); }; put('skF' + s, Math.max(a, k, -0.04)); put('skB' + s, Math.min(a, 0.04)); return;
+      }
       const set = (b: string, f: number) => { q[i[b]].copy(q[i.pelvis]).multiply(t.copy(ID).slerp(leg, f)); this.child('pelvis', b); };
       set('skF' + s, 0.22 + 0.86 * smooth(-0.05, 0.4, dz)); set('skB' + s, 0.22 + 0.74 * smooth(-0.05, 0.4, -dz));
     });
-    // Schürze pendelt vor den Beinen
-    const want = Math.max(front * 0.95, -0.12); if (dt > 0) { this.apronV += ((want - this.apronA) * 170 - this.apronV * 13) * dt; this.apronA = Math.max(want - 0.02, this.apronA + this.apronV * dt); } else this.apronA = want;
-    q[i.apron].copy(q[i.pelvis]).multiply(t.setFromAxisAngle(v(1, 0, 0), -Math.asin(clamp(this.apronA, -0.5, 0.95)))); this.child('pelvis', 'apron');
     for (let b = 0; b < this.bones.length; b++) { this.bones[b].position.copy(pos[b]); this.bones[b].quaternion.copy(q[b]); }
   }
   /** Lage eines gehaltenen Gegenstands (Schaft = +y, Klinge zeigt zu den Knöcheln = +z) im Raum des Mannes. */

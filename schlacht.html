@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Roman Chess: die Schlacht</title>
-<meta name="claude:search" content="Schachspiel in Echtzeit-3D: Du führst die Römer gegen den Computer und seine Germanen, auf einem steinernen Brett in einem nebligen Wald. Die Bauern sind lebendige Soldaten, schlägt einer den anderen, kämpfen die beiden mit Speer, Schild, Schwert und Messer, jedes Mal anders, und das Blut bleibt auf den Platten. Kämpfe lassen sich überspringen, kürzer oder länger stellen, Blick von oben, Zug zurück. Figuren von Meshy, CC BY 4.0.">
+<meta name="claude:search" content="Schachspiel in Echtzeit-3D: Du führst die Römer gegen den Computer und seine Germanen, auf einem steinernen Brett in einem nebligen Wald. Alle Figuren sind lebendige Menschen, Reiter und rollende Belagerungstürme. Schlägt jemand zu Fuß einen anderen, kämpfen die beiden mit Speer, Schild, Schwert und Messer, jedes Mal anders, und das Blut bleibt auf den Platten. Kämpfe lassen sich überspringen, kürzer oder länger stellen, Blick von oben, Zug zurück. Figuren von Meshy, CC BY 4.0.">
 <style>
   :root { color-scheme: dark; --ink: #f2ede2; --line: rgba(242, 237, 226, .28); --glass: rgba(24, 26, 26, .62); --red: #8e2a22; }
   * { box-sizing: border-box; }
@@ -40,12 +40,12 @@
 <p id="status" role="status"></p>
 <div id="ui">
   <div id="panel" hidden>
-    <p>Kämpfe zwischen Bauern</p>
+    <p>Kämpfe</p>
     <div class="seg" role="group" aria-label="Länge der Kämpfe"><button data-len="off">Aus</button><button data-len="short">Kurz</button><button data-len="middle">Mittel</button><button data-len="long">Lang</button></div>
     <div class="seg" role="group" aria-label="Kamera bei Kämpfen"><button data-cam="field">Ganzes Feld</button><button data-cam="near">Nah heran</button></div>
     <div class="row"><button id="new">Neues Spiel</button><button id="mute">Ton aus</button></div>
     <p id="moves"></p>
-    <p>Figuren erstellt mit <a href="https://www.meshy.ai">Meshy</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, bearbeitet. <span id="fps"></span></p>
+    <p>Figuren nach eigenen Zeichnungen, mit <a href="https://hyper3d.ai">Rodin</a> modelliert. <span id="fps"></span></p>
   </div>
   <div class="row" id="play"><button id="again" hidden>Neues Spiel</button><button id="above" aria-pressed="false">Von oben</button><button id="undo">Zug zurück</button><button id="more" aria-expanded="false" aria-controls="panel">Mehr</button></div>
   <div class="row"><button id="skip">Überspringen</button></div>

@@ -19,7 +19,7 @@ _Captured 2026-10-10 from Daniel's voice note. An earlier attempt was an empty G
 
 ## Start here next time (status 2026-12-25, night)
 
-**Where we are.** The two pawns stand in the real chess game now. You play Rome, the computer plays the Germanic tribes, same rules and same opponent as in the live game. When a pawn captures a pawn, they fight on those very squares; the fight can be skipped, made longer or switched off. Everything else is still an old simple figure as a stand-in and captures with one short blow. Blood stays until a new game starts, also on the winner. Page "Roman Chess: die Schlacht", or `npm run dev` and open `/schlacht.html`. The live game on `main` is untouched.
+**Where we are.** Both armies are complete and alive in the real chess game (picture: `vision/board-new-armies.jpg`). You play Rome, the computer plays the Germanic tribes, same rules and same opponent as in the live game. **Whenever somebody on foot captures somebody on foot, they really fight**, kings and queens included. Knights ride through while the others step aside, and strike from the saddle. Towers roll on turning wheels, ram, and collapse. In castling the king walks around the rolling tower. From above every figure carries its chess symbol, so nothing gets mixed up on a phone. Fights can be skipped, made longer or switched off. Blood stays until a new game starts. Page "Roman Chess: die Schlacht", or `npm run dev` and open `/schlacht.html`. The live game on `main` is untouched.
 
 **Daniel's answers (2026-12-25, 21:26, on his computer):** the board is easy to read, it stays smooth, and he enjoys watching the fights. So the short fights stay the default. Not tested yet: a whole game on the phone (frame rate under "Mehr", heat).
 
@@ -27,7 +27,7 @@ _Captured 2026-10-10 from Daniel's voice note. An earlier attempt was an empty G
 
 **All figures exist in 3D now (2026-12-25, 23:10), made with Rodin instead of Meshy.** Daniel paid one month of Hyper3D Rodin (0.97 euros) and connected it to Claude. Twelve figures came out right at the first try: legionary, Germanic warrior, eagle bearer, priest, both queens, both kings, two riders, two horses. Plus both siege towers, the legion eagle, the raven staff and a gladius. Everybody has a skeleton down to the finger joints, the horses also have ten motions (stand, walk, trot, gallop, rear, kick front and back, hit, fall, stop). Group photo: `vision/figures-3d.jpg`. The models: `figures/*.glb`, shrunk from 60 to 5 MB each with no visible difference. The new pawns are clearly better than the Meshy ones and replace them. The Rodin credits are used up, nothing more is needed, the subscription gets cancelled.
 
-Known flaws to fix while building them in: the chest is pulled along when an arm goes up, the priest's wide sleeves stick to his robe, legs poke through the long skirts, the Germanic tower lacks stakes in front and behind and has no ladder. The other four blades (both kings, Agrippina's dagger, the priest's knife) get built from the drawings like the current swords.
+**What is still missing on the figures (honest list):** capes for kings and queens, the drawings have them; all legionaries share one face, same for the warriors; pupils are vague up close; the priest's left sleeve is rough where it had to be cut from the robe; riders and towers only have short blows, no long fight of their own yet; the Germanic tower has no ladder.
 
 **Bug he found:** weapons shook back and forth, as if they kept colliding. It was not the collision. The arm had two equally good solutions and jumped between them in every frame, in 58 of 60 fights, by up to 30 cm. Contact sheets of single pictures never showed it. Fixed, see DECISIONS.md.
 
@@ -41,7 +41,7 @@ Known flaws to fix while building them in: the chest is pulled along when an arm
 - Hands and wrists looked wrong. Every finger moves on its own now, the wrist has natural limits.
 - Arms went through shields. The shield gives way to the man's own arm, weapon and knee now.
 - The tap that broke the spear was not believable. Now it takes a full blow with the middle of the blade, or a stamp with the foot.
-- Meshes look low quality in places. Open, that is the next step.
+- Meshes look low quality in places. Done: new bodies from Rodin.
 - Faces are always serious. Open, can wait.
 - Board and surroundings are simple. Open, comes after the men.
 
@@ -53,7 +53,7 @@ What he still noticed:
 - The thrown spear is his favourite, but it kills too easily. The other man could have dodged or defended himself. Open.
 - The winner held his knife in an awkward way. Fixed.
 
-**Next step:** the other figures: first the men on foot (new pawns, eagle bearer and priest, the kings and queens), then the riders, then the towers. Each one replaces its stand-in, the game keeps working all the time.
+**Next step:** Daniel plays a game and says what stands out. Claude's proposal after that: capes, different faces among the pawns, then the surroundings (forest, light), then real fights for riders.
 
 **Ideas for the fight book** (add one line each, Claude builds them): `src/battle/book.ts` holds postures and attacks as numbers, `fight.ts` the special scenes.
 
@@ -63,10 +63,10 @@ What he still noticed:
 
 **Known weak spots**
 
-- When a Roman raises his arm far above the shoulder, the shoulder plates crumple a little.
-- No open mouth, no blinking. No fur cloak yet. All men of one side share one face.
+- When a Roman raises his arm far above the shoulder, the shoulder plates stretch a little.
+- No open mouth, no blinking. No capes yet. All men of one side share one face.
 
-**How it is built.** `src/battle/`: `book.ts` and `fight.ts` decide and choreograph, `fighter.ts` turns that into a posture with footwork, `man.ts` moves the bones, `gear.ts` builds weapons and shields, plus `blood.ts` and `stage.ts`. `game.ts` runs the chess game, `field.ts` knows who stands where, `soldier.ts` is a man in the ranks, `statue.ts` a stand-in, `theater.ts` holds what the game and the single-fight page (`/battle.html`) share. `tools/men/build.sh` makes the soldiers from Meshy model plus drawing.
+**How it is built.** `src/battle/`: `book.ts` and `fight.ts` decide and choreograph, `fighter.ts` turns that into a posture with footwork, `man.ts` moves the bones, `gear.ts` builds weapons and shields, plus `blood.ts` and `stage.ts`. `game.ts` runs the chess game, `field.ts` knows who stands where, `cast.ts` says who plays which piece and what he carries, `soldier.ts` is a person on foot, `mount.ts` a rider with his horse, `tower.ts` a siege tower, `theater.ts` holds what the game and the single-fight page (`/battle.html`) share. `tools/men/build.sh` makes the light figures from the Rodin models in `figures/`.
 
 ## Update 2026-12-25 (Daniel): real battle
 

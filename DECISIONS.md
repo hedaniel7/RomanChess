@@ -6,7 +6,10 @@ _Stand 2026-10-28. Rund 25 Minuten Websuche, nichts auf Geräten getestet. Viele
 
 - **Engine: three.js bleibt vorerst.** Entschieden wird nach dem ersten echten Kampf auf dem iPad, bevor die übrigen Figuren entstehen. Größtes Risiko: iOS beendet Web-Apps bei Speichermangel. Erste Ausweichlösung wäre Godot (nativ, kostenlos). Die Punktzahl für Unity unten ist veraltet: Die Unity CLI für KI-Agenten ist seit November 2026 in Version 1.0 erschienen.
 - **Damit ein Wechsel möglich bleibt:** Schachregeln, Kampfabläufe (als reine Daten), 3D-Modelle und Grafik getrennt halten.
-- **Figuren kommen von Rodin (Hyper3D), nicht von Meshy.** Gen-2.5 Max mit drei Ansichten liefert 500.000 Dreiecke, fertige Farbe (6144 px), getrennte Finger und auf Wunsch Skelett und Tierbewegungen. Ein Monat kostete 0,97 € statt 29,15 €. Verbraucht wurden dafür alle rund 40 Credits: 15 Modelle in Max-Qualität, 2 in mittlerer, 13 Skelette. Der bezahlte Plan erlaubt gewerbliche Nutzung.
+- **Figuren kommen von Rodin (Hyper3D), nicht von Meshy.** Gen-2.5 Max mit drei Ansichten liefert 500.000 Dreiecke, fertige Farbe (6144 px), getrennte Finger und auf Wunsch Skelett und Tierbewegungen. Ein Monat kostete 0,97 € statt 29,15 €. Verbraucht wurden dafür alle rund 40 Credits: 15 Modelle in Max-Qualität, 2 in mittlerer, 12 Skelette. Der bezahlte Plan erlaubt gewerbliche Nutzung.
+- **Einbau (2026-12-25, nachts):** Rodins Gelenke werden übernommen, die Gewichte neu gerechnet (`tools/men/skin.py`): seine zogen die Brust am Arm mit. Was Arm ist, entscheidet der Weg auf der Haut von der Fingerspitze aus. Danach auf 5.200 Dreiecke und 1024 px gebracht, etwa 0,5 MB je Mensch. Feine Fassungen mit 30.000 Dreiecken gibt es nur für die zwei Bauern, geladen erst bei „Nah heran“. Das ganze Spiel lädt rund 9 MB.
+- **Gemessen:** 11 automatische Partien und 2 Sonderstellungen ohne Abweichung. 80 Kämpfe mit wechselnder Ausrüstung: 78 verschieden, 3 von 184 Hieben mehr als 12 cm daneben, wie vorher. Die Hände zitterten beim Ziehen des Messers um 1,5 cm, jetzt wird zweimal geglättet. Offen: bei etwa jedem dreizehnten Kampf springt die Hand eines Fallenden für ein Bild.
+- **Eigener Fehler, behoben:** Seit dem Abend stand der Schrittzähler beim Rennen hinter einem Kommentar, laufende Männer glitten mit starren Beinen.
 - **Meshy Free:** 100 Credits im Monat, aber kein Multi-View, und herunterladen lassen sich nur Modelle aus „Meshy 6 Lite“. Für die echten Figuren braucht es Pro (etwa 20 $ im Monat).
 
 ## Empfehlung auf einen Blick
@@ -121,7 +124,7 @@ Qualität habe ich nicht selbst getestet. Typische Schwächen von KI-Figuren (ä
 - **Farbe** kommt aus Daniels Zeichnungen: vorn, Seite und hinten werden passgenau auf das Modell gezogen und eingebacken. Fast die Hälfte der Meshy-Flächen lag unsichtbar im Inneren und ist entfernt.
 - **Bewegung:** keine fertigen Kampfclips. Sie treffen nichts, und Schild und Speer passen nicht dazu. Stattdessen Zielwerte über der Zeit; Arme und Beine rechnen sich selbst, die Füße planen ihre Schritte voraus, die Waffenspitze wird auf den Treffpunkt gezogen. Nur das Fallen kommt aus der CC0-Sammlung Mesh2Motion.
 - **Last:** rund 320.000 Dreiecke und 135 Zeichenaufrufe pro Bild, 0,3 ms Rechenzeit ohne Zeichnen (gemessen im Prüf-Browser, nicht auf dem iPad).
-- **Lizenz:** Modelle aus dem kostenlosen Meshy-Plan stehen unter CC BY 4.0. Meshy muss genannt werden, auch wenn das Spiel einmal verkauft wird. Die Zeile steht auf der Kampfseite. ([Meshy-Hilfe](https://help.meshy.ai/en/articles/9992001-can-i-use-my-generated-assets-for-commercial-projects))
+- **Lizenz (nur noch für ältere Fassungen):** Modelle aus dem kostenlosen Meshy-Plan stehen unter CC BY 4.0 und verlangen die Nennung. Seit den Rodin-Figuren ist kein Meshy-Modell mehr im Spiel. ([Meshy-Hilfe](https://help.meshy.ai/en/articles/9992001-can-i-use-my-generated-assets-for-commercial-projects))
 
 ## Nachtrag 2026-12-25, nachts: freie Kämpfe
 

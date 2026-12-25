@@ -1,5 +1,5 @@
 // Das Schachspiel auf dem Schlachtfeld. Du führst Rom (Weiß), der Computer die Germanen (Schwarz).
-// Regeln und Computergegner sind dieselben wie im bisherigen Spiel. Schlägt ein Bauer einen Bauern, wird gekämpft.
+// Regeln und Computergegner sind dieselben wie im bisherigen Spiel. Schlägt jemand zu Fuß jemanden zu Fuß, wird gekämpft.
 // Ablauf in Akten: ein Zug ist eine async-Funktion, die auf die Spieluhr wartet; gezeichnet wird in `frame`.
 import * as THREE from 'three';
 import { consider } from '../ai.ts';
@@ -7,6 +7,7 @@ import { START, colorOf, fromFen, inCheck, legalMoves, makeMove, san, status, ty
 import { center, Field } from './field.ts';
 import { Fight, type Choice } from './fight.ts';
 import { FightCam } from './fightcam.ts';
+import type { Fighter } from './fighter.ts';
 import { smooth } from './man.ts';
 import { blocks } from './ranks.ts';
 import type { Side } from './soldier.ts';
@@ -23,8 +24,8 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const remember = { get(k: string) { try { return localStorage.getItem(k); } catch { return null; } }, set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* dann eben nur für diesen Besuch */ } } };
 
 async function start() {
-  const th = await openTheater($('view'), (k) => { $('bar').style.transform = `scaleX(${k})`; }, still), { renderer, stage, scene, R, G, camera, controls, cam } = th;
-  const field = new Field(th); R.root.visible = G.root.visible = false;
+  const th = await openTheater($('view'), (k) => { $('bar').style.transform = `scaleX(${k})`; }, still), { renderer, stage, scene, camera, controls, cam } = th;
+  const field = new Field(th);
 
   // ---------- Partie ----------
   let history: { pos: Position; san: string }[] = [], selected: number | null = null, busy = false;
@@ -57,21 +58,22 @@ async function start() {
 
   // ---------- Kampf ----------
   let length = (remember.get('kampf') ?? 'short') as Length, near = remember.get('kamera') === 'near'; // sonst bleibt das ganze Feld im Bild (Daniels Wunsch, wie beim Zauberschach)
-  let duel: { fight: Fight; move: Move; winner: Side; near: boolean; t: number; /** Der Sieger geht auf sein Feld: ab wann, bis wann */ leave: number; there: number; skip: boolean; hidden: Set<number>; done(): void } | null = null;
+  let duel: { R: Fighter; G: Fighter; planted: THREE.Object3D[]; fight: Fight; move: Move; winner: Side; near: boolean; t: number; /** Der Sieger geht auf sein Feld: ab wann, bis wann */ leave: number; there: number; skip: boolean; hidden: Set<number>; done(): void } | null = null;
   const gaze = V(), home = { at: V(), target: V() };
   async function battle(move: Move, winner: Side) {
     const mine = field.soldier(move.from)!, foe = field.soldier(move.captured!)!, a = mine.group.position.clone(), b = foe.group.position.clone(), [rs, gs] = winner === 'roman' ? [mine, foe] : [foe, mine], r = rs.group.position, g = gs.group.position, close = near;
-    gaze.copy(a).add(b).multiplyScalar(0.5); mine.foe = b; foe.foe = a; if (close) await dip(1, 0.22); else await field.wait(0.4); // erst ansehen, dann kämpfen
+    gaze.copy(a).add(b).multiplyScalar(0.5); mine.foe = b; foe.foe = a; if (close) await Promise.all([th.fetchHeroes(), dip(1, 0.22)]); else await field.wait(0.4); // erst ansehen, dann kämpfen
+    const { R, G } = th.cast(rs.who, gs.who, close), planted = [rs.plant(), gs.plant()].filter((o) => o !== null); for (const o of planted) scene.add(o);
     th.sweep(); stage.board.blood.dry(); R.reset(); G.reset(); mine.group.visible = foe.group.visible = false; R.blood.take(rs.blood); G.blood.take(gs.blood); // wer schon blutig war, bleibt es
-    const fight = new Fight(R, G, th.world, gaze.clone(), Math.atan2(g.x - r.x, g.z - r.z), { winner, seed: Math.random(), length: length === 'off' ? 'short' : length, start: r.distanceTo(g) / 2, arms: { roman: rs.arms, german: gs.arms } }); fight.update(0, 0); fight.update(0, 0);
+    const fight = new Fight(R, G, th.world, gaze.clone(), Math.atan2(g.x - r.x, g.z - r.z), { winner, seed: Math.random(), length: length === 'off' ? 'short' : length, start: r.distanceTo(g) / 2, arms: { roman: rs.fighting, german: gs.fighting } }); fight.update(0, 0); fight.update(0, 0);
     if (close) { home.at.copy(camera.position); home.target.copy(controls.target); const o = camera.position.clone().sub(controls.target); mode('fight'); cam.start(fight, Math.atan2(-o.z, o.x)); }
-    const over = new Promise<void>((done) => { duel = { fight, move, winner, near: close, t: 0, leave: 0, there: 0, skip: false, hidden: new Set(), done }; }); document.body.dataset.duel = 'on'; if (close) await dip(0, 0.3); await over; if (close) await dip(1, 0.22);
+    const over = new Promise<void>((done) => { duel = { R, G, planted, fight, move, winner, near: close, t: 0, leave: 0, there: 0, skip: false, hidden: new Set(), done }; }); document.body.dataset.duel = 'on'; if (close) await dip(0, 0.3); await over; if (close) await dip(1, 0.22);
     const d = duel!; duel = null; delete document.body.dataset.duel; if (d.t < fight.hit + 1.2) field.stain(b); field.settle(move, d.t < fight.hit ? mine.arms : fight.spoils); field.soldier(move.to)!.blood.take((winner === 'roman' ? R : G).blood);
-    R.root.visible = G.root.visible = false; field.duelists(null); th.sweep(); field.show(); if (!close) return; mode('board'); camera.position.copy(home.at); controls.target.copy(home.target); controls.update(); await dip(0, 0.35);
+    R.root.visible = G.root.visible = false; for (const o of planted) o.removeFromParent(); field.duelists(null); th.sweep(); field.show(); if (!close) return; mode('board'); camera.position.copy(home.at); controls.target.copy(home.target); controls.update(); await dip(0, 0.35);
   }
   /** Ein Bild lang Kampf: die Männer, der Platz um sie herum, am Ende der Gang des Siegers auf sein Feld. */
   function clash(d: NonNullable<typeof duel>, dt: number, now: number) {
-    const { fight, move } = d; d.t = th.step(fight, d.t, dt); const [r, g] = fight.where(d.t), mid = r.clone().add(g).multiplyScalar(0.5); gaze.lerp(mid, 1 - Math.exp(-dt * 3)); if (cam.on) cam.update(fight, d.t, dt, now);
+    const { fight, move, R, G } = d; d.t = th.step(fight, d.t, dt); const [r, g] = fight.where(d.t), mid = r.clone().add(g).multiplyScalar(0.5); gaze.lerp(mid, 1 - Math.exp(-dt * 3)); if (cam.on) cam.update(fight, d.t, dt, now);
     if (!d.leave && d.t > fight.length - 0.35) { d.leave = d.t; d.there = fight.march(field.goal(move.from, move.to), field.soldier(move.from)!.home, d.t); }
     if (d.leave) { const k = Math.min(1, (d.t - d.leave) / 1.1); (d.winner === 'roman' ? G : R).fade(1 - k); for (const x of th.world.props) { x.rest = true; x.p.y -= dt * 0.12; } } // der Tote und seine Waffen verschwinden, das Blut bleibt
     const w = d.winner === 'roman' ? r : g, back = field.makeRoom(d.leave ? [[w, w, 0.75]] : [0, 0.35, 0.7].map((s) => { const [a, b] = fight.where(d.t + s); return [a, b, 1.3]; }), dt, [move.from, move.captured!]);
@@ -117,7 +119,7 @@ async function start() {
   }
   function setLength(l: Length) { length = l; remember.set('kampf', l); for (const b of document.querySelectorAll<HTMLButtonElement>('[data-len]')) b.setAttribute('aria-pressed', String(b.dataset.len === l)); }
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-len]')) b.onclick = () => setLength(b.dataset.len as Length); setLength(length);
-  function setNear(n: boolean) { near = n; remember.set('kamera', n ? 'near' : 'field'); for (const b of document.querySelectorAll<HTMLButtonElement>('[data-cam]')) b.setAttribute('aria-pressed', String((b.dataset.cam === 'near') === n)); }
+  function setNear(n: boolean) { near = n; if (n) void th.fetchHeroes(); remember.set('kamera', n ? 'near' : 'field'); for (const b of document.querySelectorAll<HTMLButtonElement>('[data-cam]')) b.setAttribute('aria-pressed', String((b.dataset.cam === 'near') === n)); }
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-cam]')) b.onclick = () => setNear(b.dataset.cam === 'near'); setNear(near);
   $('skip').onclick = () => { if (duel) duel.skip = true; }; $('undo').onclick = undo; $('new').onclick = $('again').onclick = () => { open(false); newGame(); };
   $('above').onclick = () => void show(view === 'above' ? 'standard' : 'above');
