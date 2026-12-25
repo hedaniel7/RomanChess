@@ -33,17 +33,23 @@ _Captured 2026-10-10 from Daniel's voice note. An earlier attempt was an empty G
 - Faces are always serious. Open, can wait.
 - Board and surroundings are simple. Open, comes after the men.
 
-**Next steps, in this order**
+**Daniel's verdict on the free fights (evening of 2026-12-25):** "Already really good, as an upgrade to normal chess." Polishing the fights is parked now. The main thing comes first: the other figures and the game itself.
 
-1. Finer men from the models we already have: the fighters use about 30,000 of the 160,000 triangles Meshy delivered. Daniel's iPhone showed 49 to 55 pictures per second, so there is some room.
-2. If faces and hands still look cheap then: one month of Meshy Pro (about $20, Daniel agrees), or a better tool. Compare first, then make all figures in one go.
-3. Connect the fight to a real pawn capture in the game, with a way to skip it.
+What he still noticed:
+
+- The loser sometimes shows his neck too readily. Open.
+- The thrown spear is his favourite, but it kills too easily. The other man could have dodged or defended himself. Open.
+- The winner held his knife in an awkward way. Fixed.
+
+**Next step (Claude's suggestion, Daniel has not decided yet):** put the two pawns into the real chess game before making more figures. Reasons: only there do we see whether 16 pawns can be told apart from above, whether the phone keeps up, and how long a fight may last before it annoys. If something has to change, two figures are cheaper to change than twelve. After that the other figures, first the men on foot, then riders, then towers in code.
+
+Also open: finer men from the models we already have (the fighters use about 30,000 of the 160,000 triangles Meshy delivered). If faces and hands still look cheap then, one month of Meshy Pro (about $20, Daniel agrees) or a better tool, after a comparison.
 
 **Ideas for the fight book** (add one line each, Claude builds them): `src/battle/book.ts` holds postures and attacks as numbers, `fight.ts` the special scenes.
 
 - In: spear thrusts high, middle, low, from below and over the shoulder; throw; charge; shield bash; kick; sword thrust, stab over the rim, cut, backhand, cut at the leg; feint; circling. Answers: block, push aside, step back, sidestep, parry, get scratched, pilum breaks in the shield, spear chopped through, spear stamped to pieces, shield thrown away.
 - Endings: spear over the rim, spear in the belly, thrown spear, charge, sword in the belly, hook the shield and stab, two cuts, forced to the knees.
-- Not in yet: wrestling, fighting on the ground, a man who runs away, helmet knocked off, two against one.
+- Not in yet: a shield slam that fails and throws the man off balance, dodging or catching a spear at the last moment, protecting the neck, wrestling, fighting on the ground, a man who runs away, helmet knocked off, two against one.
 
 **Known weak spots**
 
@@ -65,6 +71,22 @@ What Daniel decided or asked for. Where it differs from the older sections, this
 - **Light:** normal and well lit, like that panel B. No harsh sun, no long shadows, not too dark.
 - **Has to run in real time on phone and iPad.**
 - **Two versions:** the marble and oak statue version is kept on the branch `battle-test`; the real battle is the main one. The Han dynasty is parked (`parked-han-pawn`).
+
+### Parked ideas for the fights (Daniel, 2026-12-25)
+
+Not now. First the other figures and the game.
+
+1. **Let them fight 1,000 battles, keep the 100 best.** Put the men into a simulation, let them fight about 1,000 battles, pick the most interesting ones and play those in the game.
+2. **Moves that go wrong.** One man tries to slam the other with his shield, misses and loses his balance. In one version he saves himself with the shield, in another the opponent uses it and kills him.
+3. **Research how they really fought.** History books, videos, people who have tried it. Players who look closely should notice that somebody thought deeply about every detail, down to how a man holds and uses his weapon.
+4. **A soldier has a history.** What happens to him stays with him: a broken spear, wounds, a lost shield. After a win he might take his opponent's weapon, perhaps rarely. What does history say about that? Careful: he must never run out of weapons, so perhaps he always keeps a sword.
+
+Notes from Claude, not decided:
+
+- On 1: a fight is only a number (the seed) plus the winner, so 1,000 good ones cost no more space than 100. With about 20 captures per game, 100 fights would all be seen after five games. The hard part is telling a computer what "interesting" means; Daniel's own ratings would be the best start. Today a fight is planned in advance from chance and state. Men who truly react to each other would be a bigger rebuild.
+- On 2: this also helps against "too choreographed", because mistakes surprise. It fits into the fight book as further answers.
+- On 3: do this before adding many more moves, otherwise we polish things that were wrong. Every move in the book should then name its source.
+- On 4: only the look may change, never who wins, otherwise it is no longer chess. A pawn without shield or spear must still be recognisable as a pawn from above. Taking back a move has to bring back the soldier's earlier state as well.
 
 ### Long-term dream
 

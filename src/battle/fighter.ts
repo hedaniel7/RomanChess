@@ -107,7 +107,7 @@ export class Fighter {
     const w = this.weapon === 'blade' ? this.blade : this.weapon === 'spear' ? this.spear.whole : this.weapon === 'stub' ? this.spear.shaft : null;
     if (w) { man.held(1, R.over > 0.5, a, q); w.position.copy(a); if (fall < 0.02) { const y = R.dir.clone(), z = V(0, 0, 1).applyQuaternion(q); z.addScaledVector(y, -z.dot(y)).normalize(); w.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z)); } else w.quaternion.copy(q); }
     if (this.impaled) { const k = this.impaled; k.o.position.copy(k.p).applyQuaternion(man.q[k.bone]).add(man.pos[k.bone]); k.o.quaternion.copy(man.q[k.bone]).multiply(k.q); }
-    const pq = man.q[man.i.pelvis], hang = man.kind === 'roman' ? { p: V(-0.205, 0.985, 0.045), q: E(0.16, 0, 0.09) } : { p: V(-0.02, 1.065, 0.158), q: E(0.05, 0, Math.PI / 2 + 0.12) };
+    const pq = man.q[man.i.pelvis], hang = man.kind === 'roman' ? { p: V(-0.205, 0.985, 0.045), q: E(0.16, 0, 0.09) } : { p: V(-0.15, 1.075, 0.15), q: E(0.05, 0, -Math.PI / 2 - 0.10) };
     man.point('pelvis', hang.p, this.sheath.position); this.sheath.quaternion.copy(pq).multiply(hang.q); if (man.kind === 'german') this.sheath.quaternion.multiply(E(0, Math.PI / 2, 0));
     if (this.weapon !== 'blade' && this.blade.parent === man.group) { const off = V(0, man.kind === 'roman' ? 0.0 : 0.0, 0).applyQuaternion(this.sheath.quaternion); this.blade.quaternion.copy(this.sheath.quaternion).multiply(man.kind === 'roman' ? E(0, 0, Math.PI) : new THREE.Quaternion()); this.blade.position.copy(this.sheath.position).add(off); if (man.kind === 'roman') this.blade.position.add(V(0, 0.14, 0).applyQuaternion(this.sheath.quaternion)); }
     man.group.updateMatrixWorld(true);

@@ -170,7 +170,7 @@ export class Fight {
   private draw(A: Side, t: number, fling: THREE.Vector3) {
     const T = A.T; this.on(t, () => { this.toss(A.F, fling); if (fling.z > 3) this.w.sound('swing', 0.7); }); T.key(t, { gripR: 0.3 }); const over = T.get('over', t) > 0.5; if (over) T.key(t + 0.1, { over: 1 }).key(t + 0.101, { over: 0 }); A.weapon = 'blade';
     if (A.style.roman) { T.key(t + 0.32, { hx: -0.215, hy: 1.06, hz: 0.11, dx: 0, dy: -1, dz: 0.18, ex: -1, ey: 0.1, ez: -0.7, gripR: 0.4, twist: -0.1, over: 0 }).key(t + 0.38, { gripR: 1 }); this.on(t + 0.37, () => { A.F.weapon = 'blade'; this.w.sound('draw'); }); T.key(t + 0.55, { hx: -0.27, hy: 1.34, hz: 0.10, dx: 0.0, dy: -0.75, dz: 0.55 }).key(t + 0.82, this.guard(A)); return t + 0.8; }
-    T.key(t + 0.32, { hx: -0.06, hy: 1.08, hz: 0.25, dx: 1, dy: 0.1, dz: 0.05, ex: -1, ey: -0.4, ez: 0.1, gripR: 0.5, twist: -0.1, over: 0 }).key(t + 0.38, { gripR: 1 }); this.on(t + 0.37, () => { A.F.weapon = 'blade'; this.w.sound('draw', 0.7); }); T.key(t + 0.52, { hx: -0.30, hy: 1.14, hz: 0.26, dx: 0.8, dy: 0.3, dz: 0.5 }).key(t + 0.76, this.guard(A)); return t + 0.75;
+    T.key(t + 0.32, { hx: -0.15, hy: 1.08, hz: 0.22, dx: 1, dy: 0.05, dz: 0.05, ex: -1, ey: -0.4, ez: 0.1, gripR: 0.5, twist: -0.1, over: 0 }).key(t + 0.38, { gripR: 1 }); this.on(t + 0.37, () => { A.F.weapon = 'blade'; this.w.sound('draw', 0.7); }); T.key(t + 0.52, { hx: -0.30, hy: 1.14, hz: 0.26, dx: 0.8, dy: 0.3, dz: 0.5 }).key(t + 0.76, this.guard(A)); return t + 0.75;
   }
   /** Schildstoß: der Buckel trifft, der andere taumelt. `open` = seine Deckung reißt ganz auf. */
   private bash(A: Side, t: number, open: boolean): { t: number; next?: Side } {
@@ -267,7 +267,7 @@ export class Fight {
   private victor(W: Side, t: number, adv: number) {
     const k = W.T, g = this.guard(W); k.hold(t - 0.9); k.key(t - 0.2, { ...g, adv, lean: 0.20, nod: 0.18, over: 0, lock: 0, cut: 0, kick: 0, hy: 0.98, hz: 0.14, sy: W.shield ? g.sy! - 0.06 : g.sy }); const e = Math.max(t + 0.5, this.dies - 0.3), roar = !W.style.roman && this.rnd() < 0.4;
     if (roar) k.key(e, { hx: -0.34, hy: 1.92, hz: 0.05, dx: 0, dy: 1, dz: 0.2, ex: -1, ey: -0.3, ez: 0, lean: -0.12, nod: -0.25, crouch: 0.03, stride: 0.4 }).key(e + 0.8, { hy: 1.86 });
-    k.key(e + (roar ? 1.5 : 0.7), { crouch: 0.03, lean: 0.06, nod: 0.18, stride: 0.28, width: 0.30, hx: -0.40, hy: 0.88, hz: 0.08, dx: 0, dy: W.weapon === 'spear' ? 0.9 : -0.9, dz: 0.4, ex: -0.4, ey: -0.5, ez: -1, hips: -0.05, twist: -0.05, ...(W.shield ? { sx: 0.24, sy: 0.90, sz: 0.30, syaw: 0.25, spitch: 0, sroll: 0 } : {}) }); return e + (roar ? 1.8 : 1.2);
+    k.key(e + (roar ? 1.5 : 0.7), { crouch: 0.03, lean: 0.06, nod: 0.18, stride: 0.28, width: 0.30, ...(W.weapon === 'spear' ? { hx: -0.40, hy: 0.94, hz: 0.10, dx: 0, dy: 0.9, dz: 0.4 } : { hx: -0.33, hy: 0.84, hz: 0.10, dx: 0.06, dy: -0.42, dz: 0.9 }), ex: -0.4, ey: -0.5, ez: -1, hips: -0.05, twist: -0.05, ...(W.shield ? { sx: 0.24, sy: 0.90, sz: 0.30, syaw: 0.25, spitch: 0, sroll: 0 } : {}) }); return e + (roar ? 1.8 : 1.2);
   }
 
   // ---------- Folgen ----------
