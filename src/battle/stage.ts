@@ -45,20 +45,25 @@ export function makeStage(renderer: THREE.WebGLRenderer) {
 
   const board = makeBoard(renderer); scene.add(board.group);
   scene.add(makeGround(renderer));
-  scene.add(makeForest(), makeGrass());
+  const forest = makeForest(), grass = makeGrass(); scene.add(forest, grass);
   const mist = makeMist(); scene.add(mist.group);
   return {
     scene, sun, board,
     /** Schatten nur dort scharf, wo gerade gekämpft wird. */
     focus(p: THREE.Vector3, r: number) { sc.left = sc.bottom = -r; sc.right = sc.top = r; sc.updateProjectionMatrix(); sun.target.position.copy(p); sun.position.copy(p).add(new THREE.Vector3(-7, 9.5, 7.5)); },
     tick(t: number) { mist.tick(t); },
+    /** Nebel, Bäume und Gras an den Blick anpassen. `from` = Abstand der Kamera, `steep` = 0 flach bis 1 senkrecht von oben. */
+    seen(from: number, steep: number) {
+      (scene.fog as THREE.FogExp2).density = 0.03 * Math.min(1, 13 / from); near.value = Math.max(0, from - 13);
+      const k = Math.max(0, Math.min(1, (steep - 0.5) / 0.22)); grass.visible = forest.visible = k < 1; (grass.material as THREE.Material).alphaTest = 0.4 + 0.65 * k; forest.userData.mat.alphaTest = 0.38 + 0.65 * k; // flache Bildtafeln verraten sich von oben
+    },
   };
 }
 
 // ---------- Brett ----------
 function makeBoard(renderer: THREE.WebGLRenderer) {
   const slab = /* glsl */ `
-    vec2 P = uv * 8.; vec2 id = floor(P), f = fract(P); float light = mod(id.x + id.y + 1., 2.);
+    vec2 P = uv * 8.; vec2 id = floor(P), f = fract(P); float light = mod(id.x + id.y, 2.); /* a1 dunkel */
     vec2 wob = vec2(fbm(P * 3.) - .5, fbm(P * 3. + 9.) - .5) * .012; vec2 e = min(f, 1. - f) + wob; float edge = min(e.x, e.y);
     float chip = fbm(P * 5. + 31.); edge -= smoothstep(.62, .8, chip) * .02;
     float joint = 1. - smoothstep(.010, .026, edge);
@@ -145,10 +150,15 @@ function makeGround(renderer: THREE.WebGLRenderer) {
   const g = new THREE.PlaneGeometry(170, 170, 120, 120).rotateX(-Math.PI / 2), p = g.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) p.setY(i, rise(p.getX(i), p.getZ(i)));
   g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: c.texture, roughness: 1 })); m.receiveShadow = true; return m;
+  const mat = new THREE.MeshStandardMaterial({ map: c.texture, roughness: 1 });
+  // dasselbe Bild dreimal in verschiedener Größe übereinander: von oben sieht man sonst Kacheln und Flecken
+  mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `vec2 w3 = vMapUv; vec3 near3 = (texture2D(map, w3.yx * 3.1 + .37).rgb + texture2D(map, mat2(.8, -.6, .6, .8) * w3 * 4.3).rgb) * .5, mid3 = texture2D(map, mat2(.82, .57, -.57, .82) * w3 * .71).rgb, far3 = texture2D(map, mat2(.36, -.93, .93, .36) * w3 * .13 + .2).rgb;
+    diffuseColor.rgb = mix(mid3, far3, .55) * (.25 + near3 * 4.6) * vec3(.60, .54, .50);`); };
+  const m = new THREE.Mesh(g, mat); m.receiveShadow = true; return m;
 }
 
 /** Fichten: einmal auf eine Leinwand gemalt, dann als gekreuzte Tafeln verteilt. Der Nebel macht den Rest. */
+const near = { value: 0 };
 function makeForest() {
   const W = 512, H = 1024, cv = document.createElement('canvas'); cv.width = W * 2; cv.height = H; const x = cv.getContext('2d')!; let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let k = 0; k < 2; k++) {
@@ -162,7 +172,9 @@ function makeForest() {
   }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const mat = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.38, side: THREE.DoubleSide, color: '#c6cec4' });
-  const group = new THREE.Group();
+  // Bäume zwischen Kamera und Brett verschwinden, wenn man von weit weg schaut
+  mat.onBeforeCompile = (s) => { s.uniforms.uNear = near; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNear;').replace('#include <map_fragment>', 'if (vFogDepth < uNear) discard;\n#include <map_fragment>'); };
+  const group = new THREE.Group(); group.userData.mat = mat;
   for (let k = 0; k < 2; k++) {
     const q = new THREE.PlaneGeometry(1, 2).translate(0, 1, 0), uv = q.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < 4; i++) uv.setX(i, uv.getX(i) / 2 + k / 2);
     const n = q.attributes.normal as THREE.BufferAttribute; for (let i = 0; i < 4; i++) n.setXYZ(i, 0, 1, 0);

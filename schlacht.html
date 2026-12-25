@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Roman Chess: die Schlacht</title>
+<meta name="claude:search" content="Schachspiel in Echtzeit-3D: Du führst die Römer gegen den Computer und seine Germanen, auf einem steinernen Brett in einem nebligen Wald. Die Bauern sind lebendige Soldaten, schlägt einer den anderen, kämpfen die beiden mit Speer, Schild, Schwert und Messer, jedes Mal anders, und das Blut bleibt auf den Platten. Kämpfe lassen sich überspringen, kürzer oder länger stellen, Blick von oben, Zug zurück. Figuren von Meshy, CC BY 4.0.">
+<style>
+  :root { color-scheme: dark; --ink: #f2ede2; --line: rgba(242, 237, 226, .28); --glass: rgba(24, 26, 26, .62); --red: #8e2a22; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #aeb8bb; color: var(--ink); font: 500 15px/1.35 Optima, Candara, "Gill Sans", "Segoe UI", system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+  #view, #view canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #load { position: fixed; inset: 0; display: grid; place-content: center; gap: 14px; text-align: center; background: #20211f; transition: opacity .9s; z-index: 3; padding: 24px; }
+  #load.away { opacity: 0; pointer-events: none; }
+  #load b { font-size: 22px; font-weight: 500; letter-spacing: .02em; }
+  #track { width: 220px; height: 2px; background: rgba(255, 255, 255, .16); margin: auto; } #bar { height: 100%; background: #c9a35a; transform: scaleX(0); transform-origin: 0 50%; transition: transform .3s; }
+  #dip { position: fixed; inset: 0; background: #20211f; opacity: 0; pointer-events: none; }
+  #status { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); margin: 0; padding: 7px 16px; background: var(--glass); border-radius: 3px; white-space: nowrap; pointer-events: none; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  #ui { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); display: grid; gap: 8px; justify-items: center; pointer-events: none; }
+  [hidden] { display: none !important; } body[data-mode="fight"] #ui { align-content: end !important; }
+  #panel { display: grid; gap: 10px; justify-items: center; width: min(100%, 420px); padding: 14px 12px; background: rgba(24, 26, 26, .78); border-radius: 6px; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); pointer-events: auto; }
+  #panel p { margin: 0; font-size: 13px; text-align: center; opacity: .85; } #panel a { color: inherit; } #moves { max-height: 5.6em; overflow-y: auto; font-variant-numeric: tabular-nums; }
+  .row { display: flex; gap: 8px; pointer-events: auto; }
+  button { font: inherit; color: var(--ink); background: var(--glass); border: 1px solid var(--line); border-radius: 3px; min-height: 44px; padding: 0 14px; white-space: nowrap; cursor: pointer; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  button:disabled { color: rgba(242, 237, 226, .45); cursor: default; } button:focus-visible { outline: 2px solid #e9c77c; outline-offset: 2px; }
+  #again { background: var(--red); border-color: rgba(255, 220, 190, .35); }
+  .seg { display: flex; } .seg button { border-radius: 0; margin-left: -1px; padding: 0 13px; } .seg button:first-child { border-radius: 3px 0 0 3px; margin: 0; } .seg button:last-child { border-radius: 0 3px 3px 0; } [aria-pressed="true"] { background: rgba(242, 237, 226, .88); color: #20211f; }
+  #fps { font-variant-numeric: tabular-nums; }
+  body[data-mode="board"] #skip, body[data-mode="fight"] :is(#play, #panel, #status) { display: none; }
+  /* Handy quer: Knöpfe nach rechts, sonst verdecken sie die eigene Grundreihe */
+  @media (orientation: landscape) and (max-height: 520px) {
+    #ui { left: auto; top: 0; padding: 12px max(12px, env(safe-area-inset-right)) 12px 12px; align-content: center; justify-items: end; } #play { flex-direction: column; } #panel { width: 400px; position: fixed; right: calc(max(12px, env(safe-area-inset-right)) + 124px); top: 50%; transform: translateY(-50%); }
+    #status { left: max(12px, env(safe-area-inset-left)); transform: none; } #play button { width: 112px; padding: 0; }
+  }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="dip"></div>
+<p id="status" role="status"></p>
+<div id="ui">
+  <div id="panel" hidden>
+    <p>Kämpfe zwischen Bauern</p>
+    <div class="seg" role="group" aria-label="Länge der Kämpfe"><button data-len="off">Aus</button><button data-len="short">Kurz</button><button data-len="middle">Mittel</button><button data-len="long">Lang</button></div>
+    <div class="row"><button id="new">Neues Spiel</button><button id="mute">Ton aus</button></div>
+    <p id="moves"></p>
+    <p>Figuren erstellt mit <a href="https://www.meshy.ai">Meshy</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, bearbeitet. <span id="fps"></span></p>
+  </div>
+  <div class="row" id="play"><button id="again" hidden>Neues Spiel</button><button id="above" aria-pressed="false">Von oben</button><button id="undo">Zug zurück</button><button id="more" aria-expanded="false" aria-controls="panel">Mehr</button></div>
+  <div class="row"><button id="skip">Überspringen</button></div>
+</div>
+<div id="load"><b>Roman Chess</b><div id="track"><div id="bar"></div></div><span id="fail" role="alert"></span></div>
+<script type="module" src="./src/battle/game.ts"></script>
+</body>
+</html>

@@ -9,6 +9,15 @@ const type = (piece: Piece) => piece.toLowerCase();
 
 // Bester Zug für die Seite am Zug, `depth` Halbzüge tief gesucht.
 export function bestMove(pos: Position, depth: number): Move {
+  const steps = consider(pos, depth);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+// Dieselbe Suche in Häppchen: hält nach jedem geprüften eigenen Zug an, damit zwischendurch
+// gezeichnet werden kann. Der letzte Schritt liefert den besten Zug.
+export function* consider(pos: Position, depth: number): Generator<void, Move> {
   let best: Move | undefined;
   let bestScore = -Infinity;
   for (const move of sorted(pos, legalMoves(pos))) {
@@ -17,6 +26,7 @@ export function bestMove(pos: Position, depth: number): Move {
       bestScore = score;
       best = move;
     }
+    yield;
   }
   if (!best) throw new Error('Kein legaler Zug: Das Spiel ist schon zu Ende.');
   return best;

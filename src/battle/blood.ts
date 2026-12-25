@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 const MAXW = 6;
-export interface BloodSkin { fade: { value: number }; add(rest: THREE.Vector3, size: number, speed?: number): void; step(dt: number): void; reset(): void }
+export interface BloodSkin { fade: { value: number }; readonly wounds: THREE.Vector4[]; /** Übernimmt die Flecken eines anderen, etwa der nahen Fassung desselben Mannes. */ take(from: BloodSkin): void; add(rest: THREE.Vector3, size: number, speed?: number): void; step(dt: number): void; reset(): void }
 /** Färbt die Haut/Kleidung eines Mannes um seine Wunden herum; läuft langsam nach unten. */
 export function bloodSkin(mat: THREE.MeshStandardMaterial): BloodSkin {
   const w = Array.from({ length: MAXW }, () => new THREE.Vector4(0, 0, 0, 0)), goal = new Array(MAXW).fill(0), rate = new Array(MAXW).fill(0), fade = { value: 1 }; let n = 0;
@@ -21,7 +21,7 @@ export function bloodSkin(mat: THREE.MeshStandardMaterial): BloodSkin {
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1. - wet; roughnessFactor = mix(roughnessFactor, .30, wet * .85);');
   };
   mat.needsUpdate = true;
-  return { fade, add(p, size, speed = 0.12) { const k = n++ % MAXW; w[k].set(p.x, p.y, p.z, size * 0.25); goal[k] = size; rate[k] = speed; }, step(dt) { for (let k = 0; k < MAXW; k++) if (w[k].w > 0 && w[k].w < goal[k]) w[k].w = Math.min(goal[k], w[k].w + rate[k] * dt * (0.25 + (goal[k] - w[k].w) / goal[k])); }, reset() { n = 0; for (const x of w) x.set(0, 0, 0, 0); } };
+  return { fade, wounds: w, take(from) { from.wounds.forEach((x, k) => { if (x.w > 0) { w[k].copy(x); goal[k] = Math.max(goal[k], x.w); } }); }, add(p, size, speed = 0.12) { const k = n++ % MAXW; w[k].set(p.x, p.y, p.z, size * 0.25); goal[k] = size; rate[k] = speed; }, step(dt) { for (let k = 0; k < MAXW; k++) if (w[k].w > 0 && w[k].w < goal[k]) w[k].w = Math.min(goal[k], w[k].w + rate[k] * dt * (0.25 + (goal[k] - w[k].w) / goal[k])); }, reset() { n = 0; for (const x of w) x.set(0, 0, 0, 0); } };
 }
 
 export interface Ground { splat(x: number, z: number, along: number, across: number, angle: number, strength: number, wild?: number): void }

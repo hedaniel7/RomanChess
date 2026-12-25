@@ -129,6 +129,15 @@ Qualität habe ich nicht selbst getestet. Typische Schwächen von KI-Figuren (ä
 - **Länge:** gut 40 % kurz, der Rest mittel oder lang. Gemessen über 120 Kämpfe: 6 bis 20 Sekunden, Mitte 10,5 (mit Sturz und Sieger), Todesstich nach etwa 7.
 - **Gegen das Durchdringen** weicht der Schild dem eigenen Arm, der Waffe und dem Knie aus, und zwei Schilde schieben sich nie ineinander.
 
+## Nachtrag 2026-12-25, spät: Kämpfe im echten Schachspiel
+
+- **Eigene Seite `schlacht.html`** statt Umbau des laufenden Spiels. Regeln und Computergegner sind dieselben Dateien. Wenn die Schlacht fertig ist, ersetzt `battle/game.ts` das jetzige `main.ts` und `battle/field.ts` das jetzige `board.ts`.
+- **Zwei Fassungen pro Mann:** auf dem Brett die leichte (5.000 Dreiecke), im Kampf die feine. Getauscht wird hinter einer kurzen Blende. Sie verdeckt auch, dass die Männer für einen Anlauf weiter auseinander beginnen als zwei Felder und dass Nachbarn Platz machen.
+- **Scheiben unter den Männern** nur bei steilem Blick: Rot für Rom, Dunkel für die Germanen. Unterschied auch in der Helligkeit, nicht nur in der Farbe.
+- **Der Computer denkt in Häppchen** (`consider` in `ai.ts`), damit das Bild dabei nicht stehen bleibt. Gleiche Suche, gleiche Züge.
+- **Ruhe spart Strom:** Wenn nichts geschieht, wird nur jedes zweite Bild gezeichnet.
+- **Geprüft:** 9 ganze Partien bis zum Matt plus Sonderstellungen (en passant, Umwandlung, Rochade, Zug zurück, Überspringen zu zufälligen Zeiten), nach jedem Zug Feld gegen Stellung verglichen, keine Abweichung. Brett 270.000 Dreiecke und 213 Zeichenaufrufe, Kampf 314.000 und 135. Auf einem echten Telefon noch nicht gemessen.
+
 ## Quellen
 
 1. Engine: [Babylon.js 9.0](https://blogs.windows.com/windowsdeveloper/2026/03/26/announcing-babylon-js-9-0) · [PlayCanvas ohne Editor](https://developer.playcanvas.com/user-manual/engine/standalone/) · [Unity Personal](https://unity.com/products/unity-personal) · [Unity Splash-Screen 2024](https://wccftech.com/unity-to-cap-runtime-fee-to-4-of-revenue-over-1m-users-will-self-report-figures/) · [Godot iOS-Export per Action](https://awesome.ecosyste.ms/projects/github.com%2Fdulvui%2Fgodot4-ios-export) · [Godot-Web auf iOS: Kontextverlust](https://forum.godotengine.org/t/webgl-context-loss-and-app-crash-in-godot-4-3-exported-web-on-ios-browsers/81024)

@@ -19,7 +19,15 @@ _Captured 2026-10-10 from Daniel's voice note. An earlier attempt was an empty G
 
 ## Start here next time (status 2026-12-25, night)
 
-**Where we are.** The fights are free now. Each man picks his action from a fight book, the other one picks his answer. Distance, weapon, shield, tiredness and wounds decide what is likely. In 120 simulated fights there were 115 different ones. Only the winner is fixed, because in chess whoever captures wins. Open the page "Roman Chess: ein Kampf", or run `npm run dev` and open `/battle.html`.
+**Where we are.** The two pawns stand in the real chess game now. You play Rome, the computer plays the Germanic tribes, same rules and same opponent as in the live game. When a pawn captures a pawn, they fight on those very squares; the fight can be skipped, made longer or switched off. Everything else is still an old simple figure as a stand-in and captures with one short blow. Blood stays until a new game starts, also on the winner. Page "Roman Chess: die Schlacht", or `npm run dev` and open `/schlacht.html`. The live game on `main` is untouched.
+
+**Three questions only Daniel's phone can answer**
+
+1. Can the board still be read? In headless pictures the two armies looked alike from straight above, so every man now gets a red or dark disc that only shows from above.
+2. Does the phone keep up for a whole game, and does it get hot? (Frame rate is shown under "Mehr".)
+3. How long may a fight last? "Kurz" is the default, about 7 to 9 seconds.
+
+**The fights themselves.** The fights are free. Each man picks his action from a fight book, the other one picks his answer. Distance, weapon, shield, tiredness and wounds decide what is likely. In 120 simulated fights there were 115 different ones. Only the winner is fixed, because in chess whoever captures wins. Open the page "Roman Chess: ein Kampf", or run `npm run dev` and open `/battle.html`.
 
 **Daniel's feedback on the first fight, and what happened to it**
 
@@ -41,7 +49,7 @@ What he still noticed:
 - The thrown spear is his favourite, but it kills too easily. The other man could have dodged or defended himself. Open.
 - The winner held his knife in an awkward way. Fixed.
 
-**Next step (Claude's suggestion, Daniel has not decided yet):** put the two pawns into the real chess game before making more figures. Reasons: only there do we see whether 16 pawns can be told apart from above, whether the phone keeps up, and how long a fight may last before it annoys. If something has to change, two figures are cheaper to change than twelve. After that the other figures, first the men on foot, then riders, then towers in code.
+**Next step:** wait for Daniel's three answers, then the other figures: first the men on foot (eagle bearer and priest, the kings and queens), then the riders, then the towers in code. Each one replaces its stand-in, the game keeps working all the time.
 
 Also open: finer men from the models we already have (the fighters use about 30,000 of the 160,000 triangles Meshy delivered). If faces and hands still look cheap then, one month of Meshy Pro (about $20, Daniel agrees) or a better tool, after a comparison.
 
@@ -56,7 +64,7 @@ Also open: finer men from the models we already have (the fighters use about 30,
 - When a Roman raises his arm far above the shoulder, the shoulder plates crumple a little.
 - No open mouth, no blinking. No fur cloak yet. All men of one side share one face.
 
-**How it is built.** `src/battle/`: `book.ts` and `fight.ts` decide and choreograph, `fighter.ts` turns that into a posture with footwork, `man.ts` moves the bones, `gear.ts` builds weapons and shields, plus `blood.ts`, `stage.ts`, `ranks.ts`. `tools/men/build.sh` makes the soldiers from Meshy model plus drawing.
+**How it is built.** `src/battle/`: `book.ts` and `fight.ts` decide and choreograph, `fighter.ts` turns that into a posture with footwork, `man.ts` moves the bones, `gear.ts` builds weapons and shields, plus `blood.ts` and `stage.ts`. `game.ts` runs the chess game, `field.ts` knows who stands where, `soldier.ts` is a man in the ranks, `statue.ts` a stand-in, `theater.ts` holds what the game and the single-fight page (`/battle.html`) share. `tools/men/build.sh` makes the soldiers from Meshy model plus drawing.
 
 ## Update 2026-12-25 (Daniel): real battle
 
