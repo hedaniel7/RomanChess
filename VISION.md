@@ -49,7 +49,7 @@ What Daniel decided or asked for. Where it differs from the older sections, this
 | Pawn | Legionary, pilum and sword | Warrior, spear and knife | done (01, 02) |
 | Knight | Cavalryman | Rider on a shaggy horse | done (03, 04) |
 | Bishop | Eagle bearer | Old priest in a wolf skin | done (05, 06) |
-| Rook | Wooden siege tower on wheels | Rough copy from tree trunks | open (07, 08) |
+| Rook | Wooden siege tower on wheels | Rough copy from tree trunks | done (07, 08) |
 | Queen | Agrippina | Thusnelda | done (09, 10) |
 | King | Germanicus | Arminius | done (11, 12) |
 
@@ -60,7 +60,7 @@ Rooks are moving buildings (Daniel's idea). Wood instead of stone and the two co
 Before a game, a beautifully designed menu asks the player which figure should play which piece: "I want this one as my bishop." Figures that did not make it into the standard set live on as choices.
 
 - **Bolt thrower** (`vision/alt-roman-bolt-thrower.jpg`): Daniel wants to keep it, for example as a bishop, because a bishop also strikes along long lines.
-- **Archer:** also a good bishop, no sheet yet.
+- **Archers** (`vision/alt-roman-archer-syrian.jpg`, `vision/alt-germanic-archer-hunter.jpg`): also good bishops. The Syrian's look is known mainly from about 100 years later.
 - **Aurochs bull** (`vision/alt-germanic-aurochs-bull.jpg`): was planned as the Germanic rook. Daniel was not convinced, so it is only a possible alternative.
 
 Suggestions from Claude, not decided: at most two figures per piece at first, since each one needs its own model and fights. Every piece type needs a fixed sign (for example on the ground beneath it), so that the opponent always sees what is a bishop. One full standard set comes first, then the menu.
