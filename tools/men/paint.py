@@ -42,7 +42,11 @@ def light(out, V, F, Fs, src, count, S, fine=None, grow=None):
     # weiche Verschattung, an den Ecken der leichten Fassung gerechnet
     ao = np.zeros(len(A))
     for _ in range(64): ao += ~hm.ray.intersects_any(A + B * .004, unit(B + unit(rng.normal(size=(len(A), 3))) * .98))
-    ao = ((ao / 64)[f] * b).sum(1); mask = np.zeros(S * S, bool); mask[ix] = True; iy, ixx = distance_transform_edt(~mask.reshape(S, S), return_distances=False, return_indices=True)
+    ao = ((ao / 64)[f] * b).sum(1)
+    # Innenseiten von Rock, Kleid und Ärmel sind bei Rodin schwarz, weil er sie nie sah. Sie bekommen die Stofffarbe ihrer Außenseite, nur dunkler.
+    o = np.nonzero(ao > .45)[0][::3]; d, k = cKDTree(np.hstack([Q[o], Ql[o] * .04])).query(np.hstack([Q, -Ql * .04]), distance_upper_bound=.06, workers=-1); ok = np.isfinite(d) & (ao < .45); cloth = col[o[np.where(ok, k, 0)]] * .55
+    ink = ok & (col.sum(1) < cloth.sum(1)); a = np.clip((.45 - ao[ink]) / .15, 0, 1)[:, None]; col[ink] = col[ink] * (1 - a) + cloth[ink] * a; print(out, 'Innenseiten gefärbt: %.1f %%' % (100 * ink.mean()))
+    mask = np.zeros(S * S, bool); mask[ix] = True; iy, ixx = distance_transform_edt(~mask.reshape(S, S), return_distances=False, return_indices=True)
     def full(v): a = np.zeros((S * S, v.shape[1]), np.float32); a[ix] = v; return a.reshape(S, S, -1)[iy, ixx].clip(0, 255).round().astype(np.uint8)
     cv2.imwrite(out + '_color.png', full(col)); cv2.imwrite(out + '_normal.png', full((ts[:, ::-1] * .5 + .5) * 255)); cv2.imwrite(out + '_orm.png', full(np.stack([orm[:, 0], orm[:, 1], (.3 + .7 * np.clip(ao / .85, 0, 1) ** .8) * 255], 1)))
     return A, B, T, uv
