@@ -13,7 +13,7 @@ export class Actor {
   t = 0; readonly F: Fighter; readonly T: Tracks; readonly style: Style; weapon: 'spear' | 'blade'; shield: boolean; /** Schaut dorthin und dreht sich mit. */ see: THREE.Vector3; private yaw: number; private w: World; private jobs: { t: number; f: () => void }[] = []; gone = 1; turnRate = 12; private bits: { bone: string; at: THREE.Vector3; next: number }[] = [];
   constructor(F: Fighter, w: World, at: THREE.Vector3, yaw: number, arms: Arms) {
     this.F = F; this.w = w; this.yaw = yaw; this.weapon = arms.weapon; this.shield = arms.shield; const roman = F.man.kind === 'roman', r = () => Math.random() - 0.5; this.style = { roman, over: false, high: Math.random() < 0.4, stride: r() * 0.08, shield: r() * 0.06, hand: r() * 0.06, deep: r() * 0.05 };
-    F.reset(); F.equip(arms.weapon, arms.shield); F.root.visible = true; this.see = at.clone().add(V(Math.sin(yaw) * 4, 1.3, Math.cos(yaw) * 4)); this.T = F.tracks = new Tracks({ ...READY(this.style), ...(arms.weapon === 'blade' ? { hx: -0.33, hy: 0.86, hz: 0.10, dx: 0.06, dy: -0.42, dz: 0.9 } : {}), adv: at.x, lat: at.z }); this.update(0); this.update(0);
+    F.reset(); F.equip(arms); F.root.visible = true; this.see = at.clone().add(V(Math.sin(yaw) * 4, 1.3, Math.cos(yaw) * 4)); this.T = F.tracks = new Tracks({ ...READY(this.style), ...(arms.weapon === 'blade' ? { hx: -0.33, hy: 0.86, hz: 0.10, dx: 0.06, dy: -0.42, dz: 0.9 } : {}), adv: at.x, lat: at.z }); this.update(0); this.update(0);
   }
   get at() { return this.F.pos; }
   get guard(): Pose { return guardOf(this.weapon, this.shield, this.style, 0); }

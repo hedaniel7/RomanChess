@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { clamp, Man, newPose, smooth, type Clips } from './man.ts';
 import { readGait, stride, type Gait } from './gait.ts';
-import { ROLE, type Who } from './cast.ts';
+import { OWN, ROLE, type Arms, type Blade, type Lance, type Wall, type Who } from './cast.ts';
 import { BLADES, gear, HEX, PILUM, SCUTUM, SPEAR, type Mats } from './gear.ts';
 import { Spring, Tracks } from './tracks.ts';
 import { bloodSkin, type BloodSkin } from './blood.ts';
@@ -13,47 +13,60 @@ const E = (x: number, y: number, z: number) => new THREE.Quaternion().setFromEul
 export type Place = (t: number) => { at: THREE.Vector3; yaw: number };
 export type Weapon = 'spear' | 'stub' | 'blade' | 'none';
 interface Foot { at: THREE.Vector3; yaw: number; from: THREE.Vector3; to: THREE.Vector3; yaw0: number; yaw1: number; t: number; dur: number; air: boolean }
-export interface Prop { o: THREE.Object3D; p: THREE.Vector3; v: THREE.Vector3; w: THREE.Vector3; flat: 'rod' | 'plate'; half: number; rest: boolean; landed?: boolean }
+export interface Prop { o: THREE.Object3D; p: THREE.Vector3; v: THREE.Vector3; w: THREE.Vector3; flat: 'rod' | 'plate'; half: number; rest: boolean; landed?: boolean; /** wird gleich aufgehoben, also liegen lassen */ keep?: boolean }
 
 export class Fighter {
   readonly root = new THREE.Group(); readonly pose = newPose();
   tracks = new Tracks({}); weapon: Weapon = 'spear';
   readonly pos = V(); yaw = 0; private vel = V(); private feet!: [Foot, Foot]; private phase = Math.random() * 9; steps = 0;
-  readonly spear: { whole: THREE.Group; head: THREE.Group; shaft: THREE.Group }; readonly blade: THREE.Group; readonly sheath: THREE.Group; readonly shield: THREE.Group;
-  readonly length: { spear: number; stub: number; blade: number; none: number };
+  /** Was er gerade führt; kann erbeutet sein. */ spear!: Shaft; blade!: THREE.Group; shield!: THREE.Group; /** Zweite Klinge in der linken Hand. */ off: THREE.Group | null = null; kind!: { blade: Blade; wall: Wall; lance: Lance; off: Blade | null }; private store = { blade: new Map<Blade, THREE.Group>(), off: new Map<Blade, THREE.Group>(), wall: new Map<Wall, THREE.Group>(), lance: new Map<Lance, Shaft>() }; readonly sheath: THREE.Group; private skins: { blade: Mats; off: Mats; wall: Mats };
+  readonly length = { spear: 1, stub: 0.40, blade: 0.6, none: 0 }; /** Treffpunkt der linken Klinge */ targetL: (() => THREE.Vector3) | null = null; reachL = 0.4; readonly offBlood = { value: 0 };
   readonly jolt = { chest: new Spring(120, 11), twist: new Spring(130, 12), hip: new Spring(90, 12), shieldZ: new Spring(210, 15), shieldYaw: new Spring(150, 11), shieldPitch: new Spring(170, 12), hand: new Spring(180, 14), head: new Spring(140, 12) };
   shieldHeld = true; dead = 0; press = 0;
   /** Abstand vom Griff bis zum Treffpunkt auf der Waffe */ reach = 1; /** Ziel des Fußes bei Tritt und Stampfer */ kickAt: ((up: number, ahead: number) => THREE.Vector3) | null = null;
-  private off = V(); /** Höhe über dem Boden, wenn es ihn durch die Luft schleudert. */ lift = 0; private impaled: { o: THREE.Object3D; bone: number; p: THREE.Vector3; q: THREE.Quaternion }[] = []; private run = 0; private sprint: Gait; private runW = 0;
+  private dodge = V(); /** Höhe über dem Boden, wenn es ihn durch die Luft schleudert. */ lift = 0; private impaled: { o: THREE.Object3D; bone: number; p: THREE.Vector3; q: THREE.Quaternion }[] = []; private run = 0; private sprint: Gait; private runW = 0;
   readonly blood: BloodSkin; readonly bladeBlood = { value: 0 }; readonly shieldBlood = { value: 0 }; private hipY = 1; private gone = 1;
   /** Punkt in der Welt, auf den die Waffenspitze gezogen wird, solange `lock` > 0. */
   target: ((u: number, v: number, depth: number) => THREE.Vector3) | null = null;
-  readonly man: Man; readonly clips: Clips; private sax: boolean; private mats: Mats; scars: Scar[] = [];
+  readonly man: Man; readonly clips: Clips; private mats: Mats; scars: Scar[] = [];
   readonly who: Who;
   constructor(man: Man, m: Mats, clips: Clips, who: Who) {
     const role = ROLE[who]; this.who = who;
-    const steel = BLADES[role.blade]; this.man = man; this.clips = clips; this.sax = role.blade === 'sax'; this.mats = m; this.poled = !!role.pole;
+    const steel = BLADES[role.blade]; this.man = man; this.clips = clips; this.mats = m; this.poled = !!role.pole;
     this.root.add(man.group); this.blood = bloodSkin(man.mesh.material as THREE.MeshStandardMaterial);
-    const r = man.kind === 'roman', make = r ? gear.pilum : gear.spear, own = bladeMats(m, this.bladeBlood), sm = shieldMats(m, this.shieldBlood);
-    this.spear = { whole: make(m, 'whole'), head: make(m, 'head'), shaft: make(m, 'shaft') }; this.blade = steel.make(own); this.sheath = steel.sheath ? steel.sheath(m) : new THREE.Group(); this.shield = r ? gear.scutum(sm) : gear.hex(sm);
-    this.length = { spear: (r ? PILUM : SPEAR).tip, stub: 0.40, blade: steel.tip, none: 0 };
-    man.group.add(this.spear.whole, this.blade, this.sheath, this.shield); this.sprint = readGait(man, clips, 'sprint', 1.6, 4); this.reset();
+    this.skins = { blade: bladeMats(m, this.bladeBlood), off: bladeMats(m, this.offBlood), wall: shieldMats(m, this.shieldBlood) }; this.sheath = steel.sheath ? steel.sheath(m) : new THREE.Group();
+    man.group.add(this.sheath); this.sprint = readGait(man, clips, 'sprint', 1.6, 4); this.reset();
   }
   reset() {
-    this.weapon = 'spear'; this.shieldHeld = true; this.dead = 0; this.fade(1); this.blood.reset(); this.bladeBlood.value = this.shieldBlood.value = 0; this.target = null; this.kickAt = null; for (const k of this.impaled) if (k.o.userData.arrow) k.o.removeFromParent(); this.impaled = []; this.lift = 0; this.press = 0; this.off.set(0, 0, 0); this.run = this.runW = 0; this.reach = this.length.spear; this.deathClip = null; this.steps = 0;
+    this.gearUp({ weapon: 'spear', shield: true }); this.weapon = 'spear'; this.shieldHeld = true; this.dead = 0; this.fade(1); this.blood.reset(); this.bladeBlood.value = this.shieldBlood.value = 0; this.target = null; this.kickAt = null; for (const k of this.impaled) if (k.o.userData.arrow) k.o.removeFromParent(); this.impaled = []; this.lift = 0; this.press = 0; this.dodge.set(0, 0, 0); this.run = this.runW = 0; this.reach = this.length.spear; this.deathClip = null; this.steps = 0;
     for (const s of Object.values(this.jolt)) s.x = s.v = 0; this.man.forget();
-    this.man.group.add(this.spear.whole, this.blade, this.shield); this.spear.whole.visible = true; for (const g of [this.spear.head, this.spear.shaft]) g.removeFromParent();
+    this.targetL = null; this.offBlood.value = 0; this.spear.whole.visible = true; for (const g of [this.spear.head, this.spear.shaft]) g.removeFromParent();
     this.shield.scale.setScalar(1); this.blade.scale.setScalar(1); this.wear([]); this.stuck.length = 0;
     this.feet = [0, 1].map(() => ({ at: V(), yaw: 0, from: V(), to: V(), yaw0: 0, yaw1: 0, t: 1, dur: 0.3, air: false })) as [Foot, Foot]; this.vel.set(0, 0, 0); this.started = false;
   }
-  /** Trägt links ein Feldzeichen statt eines Schildes. */ readonly poled: boolean; /** Halbe Höhe des Schildes. */ get half() { return this.man.kind === 'roman' ? SCUTUM.h : HEX.h; }
+  /** Trägt links ein Feldzeichen statt eines Schildes. */ readonly poled: boolean; /** Halbe Höhe des Schildes. */ get half() { return this.kind.wall === 'scutum' ? SCUTUM.h : HEX.h; }
   /** Was gerade im Schild steckt und noch heraushängt. */
   stuck: { o: THREE.Object3D; kind: ScarKind }[] = [];
   /** Narben im Schild, aus früheren Kämpfen oder von eben. */
   wear(l: Scar[]) { this.scars = [...l]; dress(this.shield, this.scars, this.mats); }
   mark(kind: ScarKind, tip: THREE.Vector3, dir: THREE.Vector3) { this.wear([...this.scars, scar(this.shield, kind, tip, dir)]); }
   /** Mit weniger als der vollen Ausrüstung antreten. */
-  equip(weapon: 'spear' | 'blade', shield: boolean) { if (weapon === 'blade') { this.spear.whole.removeFromParent(); this.weapon = 'blade'; this.reach = this.length.blade; } if (!shield) { this.shield.removeFromParent(); this.shieldHeld = false; } }
+  equip(a: Arms) { this.gearUp(a); const { weapon, shield } = a; if (weapon === 'blade') { this.spear.whole.removeFromParent(); this.weapon = 'blade'; this.reach = this.length.blade; } if (!shield) { this.shield.removeFromParent(); this.shieldHeld = false; } }
+  /** Genau diese Stücke in die Hand: die eigenen oder erbeutete. */
+  private gearUp(a: Arms) {
+    const S = this.store, role = ROLE[this.who], k = (this.kind = { blade: a.blade ?? role.blade, wall: a.wall ?? OWN[role.side].wall, lance: a.lance ?? OWN[role.side].lance, off: a.off ?? null }), get = <K, T>(m: Map<K, T>, key: K, make: () => T) => { let v = m.get(key); if (!v) m.set(key, (v = make())); return v; };
+    for (const m of [S.blade, S.off, S.wall]) for (const o of m.values()) o.removeFromParent(); for (const l of S.lance.values()) for (const o of Object.values(l)) o.removeFromParent();
+    this.blade = get(S.blade, k.blade, () => BLADES[k.blade].make(this.skins.blade)); this.shield = get(S.wall, k.wall, () => (k.wall === 'scutum' ? gear.scutum : gear.hex)(this.skins.wall)); this.spear = get(S.lance, k.lance, () => { const make = k.lance === 'pilum' ? gear.pilum : gear.spear; return { whole: make(this.mats, 'whole'), head: make(this.mats, 'head'), shaft: make(this.mats, 'shaft') }; }); this.off = k.off ? get(S.off, k.off, () => BLADES[k.off!].make(this.skins.off)) : null;
+    this.length.spear = (k.lance === 'pilum' ? PILUM : SPEAR).tip; this.length.blade = BLADES[k.blade].tip; this.sheath.visible = k.blade === role.blade; this.man.group.add(this.spear.whole, this.blade, this.shield); if (this.off) this.man.group.add(this.off);
+  }
+  /** Beute aufheben: zweite Klinge, fremder Schild samt dem, was darin steckt, oder ein Speer. */
+  takeOff(b: Blade) { let o = this.store.off.get(b); if (!o) this.store.off.set(b, (o = BLADES[b].make(this.skins.off))); this.off = o; this.kind.off = b; this.offBlood.value = 0.7; this.man.group.add(o); }
+  takeWall(w: Wall, scars: Scar[]) { let o = this.store.wall.get(w); if (!o) this.store.wall.set(w, (o = (w === 'scutum' ? gear.scutum : gear.hex)(this.skins.wall))); this.shield = o; this.kind.wall = w; this.shieldHeld = true; this.stuck.length = 0; this.man.group.add(o); this.wear(scars); }
+  takeSpear(l: Lance) { let o = this.store.lance.get(l); if (!o || o.whole.parent) { const make = l === 'pilum' ? gear.pilum : gear.spear; o = { whole: make(this.mats, 'whole'), head: make(this.mats, 'head'), shaft: make(this.mats, 'shaft') }; this.store.lance.set(l, o); } this.spear = o; this.kind.lance = l; this.length.spear = (l === 'pilum' ? PILUM : SPEAR).tip; this.man.group.add(o.whole); this.weapon = 'spear'; }
+  /** Was er jetzt trägt, zum Merken. */
+  get holding(): Arms { return { weapon: this.weapon === 'spear' ? 'spear' : 'blade', shield: this.shieldHeld, ...this.kind }; }
+  /** Stechen kann man mit allem außer der Axt. */
+  get stabs() { return this.kind.blade !== 'axe'; } get bite() { return this.kind.blade === 'axe' ? 0.90 : 0; } get offTip() { return this.kind.off ? BLADES[this.kind.off].tip : 0; }
   private onGround = [true, true]; private started = false; private place: Place = () => ({ at: V(), yaw: 0 });
   fade(k: number) { this.gone = k; this.blood.fade.value = k; this.root.visible = k > 0.01; }
   get visible() { return this.gone; }
@@ -104,23 +117,24 @@ export class Fighter {
     const hc = man.rest[man.i.head], eye = toLocal(foe), d = eye.sub(V(p.hip.x, this.hipY + hc.y - man.rest[0].y, p.hip.z + 0.1 * ln)), hyaw = clamp(Math.atan2(d.x, d.z), -1.1, 1.1), hp2 = clamp(-Math.atan2(d.y - 0.05, Math.hypot(d.x, d.z)), -0.5, 0.6);
     p.headQ.copy(E(hp2 + g('nod') + ln * 0.15 - j.head.x, clamp(hyaw, tw - 1.0, tw + 1.0) + j.head.x * 0.5, g('tilt') + sway * 0.015));
     // Schild
-    const L = p.hold[0]; const sq = E(g('spitch') + j.shieldPitch.x, g('syaw') + j.shieldYaw.x, g('sroll')); L.at.set(g('sx') + sway2 * 0.006, g('sy') + br * 0.006 + (this.hipY - 0.88) * 0.5, g('sz') + j.shieldZ.x + p.hip.z * 0.5 - this.press); const base = L.at.clone(); L.at.add(V(this.off.x, -this.off.y, this.off.z).applyQuaternion(sq)); L.dir.set(-1, 0, 0).applyQuaternion(sq); L.elbow.set(g('lx'), g('ly'), g('lz')); L.grip = g('gripL');
+    const L = p.hold[0]; const sq = E(g('spitch') + j.shieldPitch.x, g('syaw') + j.shieldYaw.x, g('sroll')); L.at.set(g('sx') + sway2 * 0.006, g('sy') + br * 0.006 + (this.hipY - 0.88) * 0.5, g('sz') + j.shieldZ.x + p.hip.z * 0.5 - this.press); const base = L.at.clone(); L.at.add(V(this.dodge.x, -this.dodge.y, this.dodge.z).applyQuaternion(sq)); L.dir.set(-1, 0, 0).applyQuaternion(sq); L.elbow.set(g('lx'), g('ly'), g('lz')); L.grip = g('gripL'); if (this.off) { L.dir.set(g('qx'), g('qy') + br * 0.012, g('qz')).normalize(); const l = clamp(g('lockL')); if (l > 0 && this.targetL) L.at.lerp(toLocal(this.targetL()).addScaledVector(L.dir, -this.reachL), l); }
     // Waffenhand
     const R = p.hold[1], len = this.weapon === 'stub' ? this.reach : Math.min(this.reach, this.length[this.weapon] || this.reach); // bricht der Speer mitten im Stoß, führt die Hand die Bewegung zu Ende
     R.at.set(g('hx') + sway * 0.006, g('hy') + br * 0.008 + (this.hipY - 0.88) * 0.6, g('hz') - j.hand.x + p.hip.z * 0.6); R.dir.set(g('dx'), g('dy') + br * 0.012, g('dz')).normalize(); R.elbow.set(g('ex'), g('ey'), g('ez')); R.over = g('over') > 0.5 ? 1 : 0; R.grip = g('gripR');
     const lock = clamp(g('lock')); if (lock > 0 && this.target) { const T = toLocal(this.target(g('u'), g('v'), g('depth'))), dir = T.clone().sub(R.at).normalize(); if (g('cut') > 0.5) R.at.lerp(T.addScaledVector(R.dir, -len), lock); else { const H = T.clone().addScaledVector(dir, -len); R.at.lerp(H, lock); R.dir.lerp(dir, Math.min(1, lock * 1.4)).normalize(); } }
     man.solve(p, dt);
     if (lock > 0.3 && this.target) { const got = V(), gq = new THREE.Quaternion(); man.held(1, R.over > 0.5, got, gq); const miss = R.at.clone().sub(got).multiplyScalar(smooth(0.3, 0.9, lock)), m = miss.length(); if (m > 0.004) { miss.multiplyScalar(Math.min(1, 0.2 / m)); p.hip.add(V(miss.x * 0.8, miss.y * 0.25, miss.z)); p.chestQ.multiply(E(Math.min(0.2, m * 0.8), 0, 0)); man.solve(p, dt); } }
-    if (this.shieldHeld && !this.dead) this.clearShield(base, sq, R.at, R.dir, dt); else this.off.set(0, 0, 0);
+    if (this.shieldHeld && !this.dead) this.clearShield(base, sq, R.at, R.dir, dt); else this.dodge.set(0, 0, 0);
     const fall = clamp(g('fall')); if (fall > 0 && this.deathClip) { const c = this.deathClip; man.clip(this.clips, c.name, g('fallT'), fall, V(0, 0, 0).add(c.shift), E(0, c.turn, 0)); this.ground(); }
-    man.finish([p.hold[0].grip * (this.shieldHeld ? 1 : 0.35), p.hold[1].grip * (this.weapon === 'none' ? 0.35 : 1)], dt);
+    man.finish([p.hold[0].grip * (this.shieldHeld || this.off ? 1 : 0.35), p.hold[1].grip * (this.weapon === 'none' ? 0.35 : 1)], dt);
     // Ausrüstung an die Hände
     const a = V(), q = new THREE.Quaternion();
     if (this.shieldHeld) { man.held(0, false, a, q); this.shield.position.copy(a); this.shield.quaternion.copy(sq); if (fall > 0) this.shield.quaternion.slerp(q.multiply(HAND_TO_SHIELD), smooth(0, 0.35, fall)); }
+    if (this.off && this.off.parent === man.group) { man.held(0, false, a, q); this.off.position.copy(a); const y = p.hold[0].dir.clone(), z = V(0, 0, 1).applyQuaternion(q); z.addScaledVector(y, -z.dot(y)).normalize(); this.off.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z)); if (fall > 0) this.off.quaternion.slerp(q, smooth(0, 0.35, fall)); }
     const w = this.weapon === 'blade' ? this.blade : this.weapon === 'spear' ? this.spear.whole : this.weapon === 'stub' ? this.spear.shaft : null;
     if (w) { man.held(1, R.over > 0.5, a, q); w.position.copy(a); { const y = R.dir.clone(), z = V(0, 0, 1).applyQuaternion(q); z.addScaledVector(y, -z.dot(y)).normalize(); w.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z)); if (fall > 0) w.quaternion.slerp(q, smooth(0, 0.35, fall)); } }
     for (const k of this.impaled) { k.o.position.copy(k.p).applyQuaternion(man.q[k.bone]).add(man.pos[k.bone]); k.o.quaternion.copy(man.q[k.bone]).multiply(k.q); }
-    const pq = man.q[man.i.pelvis], hang = man.kind === 'roman' ? { p: V(-0.205, 0.985, 0.045), q: E(0.16, 0, 0.09) } : this.sax ? { p: V(0.085, 1.045, 0.165), q: SAX_HANG.clone() } : { p: V(-0.15, 1.075, 0.15), q: E(0.05, 0, -Math.PI / 2 - 0.10) };
+    const pq = man.q[man.i.pelvis], hang = man.kind === 'roman' ? { p: V(-0.205, 0.985, 0.045), q: E(0.16, 0, 0.09) } : this.kind.blade === 'sax' ? { p: V(0.085, 1.045, 0.165), q: SAX_HANG.clone() } : this.kind.blade === 'axe' ? { p: V(0.12, 0.72, 0.16), q: E(0.10, 0, -0.12) } : { p: V(-0.15, 1.075, 0.15), q: E(0.05, 0, -Math.PI / 2 - 0.10) };
     man.point('pelvis', hang.p, this.sheath.position); this.sheath.quaternion.copy(pq).multiply(hang.q); if (man.kind === 'german') this.sheath.quaternion.multiply(E(0, Math.PI / 2, 0));
     if (this.weapon !== 'blade' && this.blade.parent === man.group) { const off = V(0, man.kind === 'roman' ? 0.0 : 0.0, 0).applyQuaternion(this.sheath.quaternion); this.blade.quaternion.copy(this.sheath.quaternion).multiply(man.kind === 'roman' ? E(0, 0, Math.PI) : new THREE.Quaternion()); this.blade.position.copy(this.sheath.position).add(off); if (man.kind === 'roman') this.blade.position.add(V(0, 0.14, 0).applyQuaternion(this.sheath.quaternion)); }
     man.group.updateMatrixWorld(true);
@@ -128,11 +142,11 @@ export class Fighter {
   }
   /** Eigener Arm, Waffe und Knie gehen nie durch den eigenen Schild: er weicht zur Seite, nach unten oder nach vorn aus. */
   private clearShield(at: THREE.Vector3, q: THREE.Quaternion, grip: THREE.Vector3, dir: THREE.Vector3, dt: number) {
-    const m = this.man, roman = m.kind === 'roman', w = roman ? SCUTUM.w : HEX.w, h = roman ? SCUTUM.h : HEX.h, inv = q.clone().invert(), loc = (p: THREE.Vector3) => p.clone().sub(at).applyQuaternion(inv), face = (x: number) => (roman ? 0.07 - 0.12 * (x / w) ** 2 : 0.045 - 0.35 * x * x), wide = (y: number) => (roman ? w : w * (0.44 + 0.56 * Math.max(0, 1 - Math.abs(y) / h)));
+    const m = this.man, roman = this.kind.wall === 'scutum', w = roman ? SCUTUM.w : HEX.w, h = roman ? SCUTUM.h : HEX.h, inv = q.clone().invert(), loc = (p: THREE.Vector3) => p.clone().sub(at).applyQuaternion(inv), face = (x: number) => (roman ? 0.07 - 0.12 * (x / w) ** 2 : 0.045 - 0.35 * x * x), wide = (y: number) => (roman ? w : w * (0.44 + 0.56 * Math.max(0, 1 - Math.abs(y) / h)));
     const pts = [m.pos[m.i.loR], m.pos[m.i.loR].clone().lerp(m.pos[m.i.handR], 0.5), m.pos[m.i.handR], grip], L = this.length[this.weapon]; for (let s = 0.12; s < L; s += 0.14) pts.push(grip.clone().addScaledVector(dir, s)); const need = V(); let prev = loc(pts[0]), pf = prev.z - face(prev.x);
     for (let k = 1; k < pts.length; k++) { const c = loc(pts[k]), f = c.z - face(clamp(c.x, -w, w)); if (pf < 0 !== f < 0) { const u = pf / (pf - f), x = prev.x + (c.x - prev.x) * u, y = prev.y + (c.y - prev.y) * u, ww = wide(y); if (Math.abs(x) < ww + 0.02 && Math.abs(y) < h + 0.02) { const dx = x + ww + 0.05, dy = h - y + 0.05; if (dx < dy * 1.4) need.x = Math.max(need.x, dx); else need.y = Math.max(need.y, dy); } } prev = c; pf = f; }
     const knee = loc(m.pos[m.i.caL]); if (Math.abs(knee.x) < w && Math.abs(knee.y) < h) need.z = clamp(knee.z + 0.085 - face(knee.x), 0, 0.22);
-    need.x = Math.min(need.x, 0.42); need.y = Math.min(need.y, 0.45); for (const k of ['x', 'y', 'z'] as const) this.off[k] += (need[k] - this.off[k]) * (dt > 0 ? 1 - Math.exp(-dt * (need[k] > this.off[k] ? 34 : 8)) : 1);
+    need.x = Math.min(need.x, 0.42); need.y = Math.min(need.y, 0.45); for (const k of ['x', 'y', 'z'] as const) this.dodge[k] += (need[k] - this.dodge[k]) * (dt > 0 ? 1 - Math.exp(-dt * (need[k] > this.dodge[k] ? 34 : 8)) : 1);
   }
   /** Ein geworfener Speer steckt im Körper und fällt mit. */
   impale(o: THREE.Object3D, bone: string, depth: number, dir: THREE.Vector3) { o.position.addScaledVector(dir, depth); o.updateMatrixWorld(true); this.man.group.attach(o); const b = this.man.i[bone], q = this.man.q[b].clone().invert(); this.impaled.push({ o, bone: b, p: o.position.clone().sub(this.man.pos[b]).applyQuaternion(q), q: q.multiply(o.quaternion) }); }
@@ -145,11 +159,12 @@ export class Fighter {
   /** Punkt auf der Waffe, der treffen soll. */
   contact() { const w = this.weapon === 'blade' ? this.blade : this.weapon === 'stub' ? this.spear.shaft : this.spear.whole; return V(0, Math.min(this.reach, this.length[this.weapon] || this.reach), 0).applyMatrix4(w.matrixWorld); }
   /** Punkt auf der Schildfläche: u, v in −1..1; depth > 0 steckt drin. */
-  shieldPoint(u: number, v: number, depth: number) { const s = this.man.kind === 'roman' ? SCUTUM : HEX, x = u * s.w, bow = this.man.kind === 'roman' ? 0.125 * u * u * 0.95 : x * x * 0.35; return V(x, v * s.h, (this.man.kind === 'roman' ? 0.08 : 0.055) - bow - depth).applyMatrix4(this.shield.matrixWorld); }
+  shieldPoint(u: number, v: number, depth: number) { const r = this.kind.wall === 'scutum', s = r ? SCUTUM : HEX, x = u * s.w, bow = r ? 0.125 * u * u * 0.95 : x * x * 0.35; return V(x, v * s.h, (r ? 0.08 : 0.055) - bow - depth).applyMatrix4(this.shield.matrixWorld); }
   bodyPoint(bone: string, rest: THREE.Vector3) { return this.man.point(bone, rest).applyMatrix4(this.man.group.matrixWorld); }
 }
 /** So hängt das germanische Schwert an der linken Hüfte: Griff nach vorn, Spitze nach hinten unten. */
 export const SAX_DIR = V(0.42, -0.56, -0.71).normalize(); const SAX_HANG = new THREE.Quaternion().setFromUnitVectors(UP, SAX_DIR);
+interface Shaft { whole: THREE.Group; head: THREE.Group; shaft: THREE.Group }
 const HAND_TO_SHIELD = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 1, 0), V(-1, 0, 0), V(0, 0, 1))).invert();
 function tint(m: THREE.MeshStandardMaterial, amount: { value: number }, body: string) { const c = m.clone(); c.customProgramCacheKey = () => body; c.onBeforeCompile = (s) => { s.uniforms.uRed = amount; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vL; uniform float uRed; float hh(vec3 p){ return fract(sin(dot(floor(p), vec3(12.98,78.23,37.71))) * 43758.5); } float sn(vec3 p){ vec3 f = fract(p); f = f*f*(3.-2.*f); float a = mix(mix(mix(hh(p),hh(p+vec3(1,0,0)),f.x),mix(hh(p+vec3(0,1,0)),hh(p+vec3(1,1,0)),f.x),f.y),mix(mix(hh(p+vec3(0,0,1)),hh(p+vec3(1,0,1)),f.x),mix(hh(p+vec3(0,1,1)),hh(p+vec3(1,1,1)),f.x),f.y),f.z); return a; } float red;').replace('#include <map_fragment>', `#include <map_fragment>\n${body}\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13,.008,.006), red * .94);`).replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1. - red; roughnessFactor = mix(roughnessFactor, .22, red);'); }; return c; }
 const bladeMats = (m: Mats, a: { value: number }): Mats => ({ dull: m.dull, metal: tint(m.metal, a, 'red = smoothstep(.0, .12, vL.y - mix(.75, .10, uRed) + (sn(vL * vec3(90., 26., 90.)) - .5) * .22) * step(.001, uRed) * step(.08, vL.y);') });

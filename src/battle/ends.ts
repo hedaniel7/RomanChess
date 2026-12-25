@@ -1,12 +1,12 @@
 // Die Enden: jedes ist eine kleine Szene mit eigener Bedingung und eigenem Gewicht. Eine neue Idee kommt hier als weiterer Eintrag dazu.
 // play bekommt Sieger W, Verlierer L und den Zeitpunkt t; es gibt zurück, wann der Kampf vorbei ist.
 import * as THREE from 'three';
-import { ATTACKS, BEATS } from './book.ts';
+import { ATTACKS, BEATS, left } from './book.ts';
 import type { Fight, Side } from './fight.ts';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 interface End { weight(f: Fight, W: Side, L: Side): number; play(f: Fight, W: Side, L: Side, t: number): number }
-const blade = (w: number) => (_f: Fight, W: Side) => (W.weapon === 'blade' ? w : 0), spear = (w: number) => (_f: Fight, W: Side) => (W.weapon === 'spear' ? w : 0);
+const blade = (w: number) => (_f: Fight, W: Side) => (W.weapon === 'blade' ? w : 0), stab = (w: number) => (_f: Fight, W: Side) => (W.weapon === 'blade' && W.F.stabs ? w : 0), spear = (w: number) => (_f: Fight, W: Side) => (W.weapon === 'spear' ? w : 0);
 const recent: string[] = []; // damit sich dieselben Enden nicht häufen
 export function chooseEnd(f: Fight, W: Side): string { const w: Record<string, number> = {}; for (const k in ENDS) { const at = recent.lastIndexOf(k); w[k] = ENDS[k].weight(f, W, W.foe) * (at < 0 ? 1 : 0.08 + 0.12 * (recent.length - 1 - at)); } const e = f.pick(w); recent.push(e); if (recent.length > 5) recent.shift(); return e; }
 
@@ -20,7 +20,7 @@ const KNEE = { crouch: 0.43, stride: 0.66, width: 0.42 };
 
 /** Ins Bein, der andere geht in die Knie. Gibt den Zeitpunkt des Schnitts zurück. */
 function hamstring(f: Fight, W: Side, L: Side, t: number) {
-  const m = ATTACKS.legCut, len = W.F.length.blade, tw = t + 0.20, k = tw + 0.15, foe = L.T.get('adv', t); W.T.cut(t); W.T.key(tw, { ...m.windup, cut: 1, lock: 0, kick: 0, adv: -foe - 0.95 - len * 0.7 }); aim(f, W, L, tw - 0.02, len * 0.68, 'caL', () => V(0.15, 0.50, 0.06), 1);
+  const m = ATTACKS.legCut, len = W.F.length.blade, tw = t + 0.20, k = tw + 0.15, foe = L.T.get('adv', t); W.T.cut(t); W.T.key(tw, { ...m.windup, cut: 1, lock: 0, kick: 0, adv: -foe - 0.95 - len * 0.7 }); aim(f, W, L, tw - 0.02, len * (W.F.bite || 0.68), 'caL', () => V(0.15, 0.50, 0.06), 1);
   if (L.shield) { L.T.cut(k - 0.2); L.T.key(k - 0.02, { sy: f.guard(L).sy! + 0.16, spitch: -0.1 }); } W.T.key(k, { ...m.strike, cut: 1, lock: 1, adv: -foe - 0.56 - len * 0.68 }, true).key(k + 0.12, { lock: 0, hx: 0.12, hz: 0.3 }); f.marks.push([k, 'hamstring']);
   f.on(k, () => { f.w.sound('flesh', 0.9); L.F.blood.add(V(0.15, 0.50, 0.07), 0.10, 0.12); f.w.blood.spray(L.F.bodyPoint('caL', V(0.15, 0.5, 0.07)), V(0.6, 0.4, 0.4).applyAxisAngle(UP, L.F.yaw), 50, 1.9, 0.5); L.F.jolt.hip.v -= 1.2; W.F.bladeBlood.value = Math.max(0.6, W.F.bladeBlood.value); });
   L.T.hold(k, 'crouch', 'lean', 'stride', 'nod', 'adv'); L.T.key(k + 0.30, { ...KNEE, ...weak(L), lean: 0.30, nod: 0.25, adv: foe - 0.10 }); return k;
@@ -45,7 +45,7 @@ export const ENDS: Record<string, End> = {
   } },
   // ---------- Klinge: nah dran ----------
   /** Daniels Ende: ganz heran, die Linke an seine Schulter, durch den Bauch, Kopf an Kopf, und mit ihm zu Boden. */
-  embrace: { weight: (f, W) => (W.weapon === 'blade' && W.F.length.blade > 0.4 ? (W.shield ? 0.9 : 1.8) : 0), play(f, W, L, t) {
+  embrace: { weight: (f, W) => (W.weapon === 'blade' && W.F.stabs && W.F.length.blade > 0.4 ? (W.shield ? 0.9 : 1.8) : 0), play(f, W, L, t) {
     const len = W.F.length.blade, r = f.beat(W, t + 0.26, 'rechts', 0.05, false, 1.3), wound = V(-0.01, 1.12, 0.12), k = r + 0.36, foe = L.T.last('adv'), near = 0.56; if (W.shield) { f.on(r + 0.10, () => f.dropShield(W.F, V(0.9, 0.6, 0.1))); W.shield = false; f.note(W, 'wirft den Schild weg'); }
     W.T.cut(r + 0.06); W.T.key(r + 0.20, { hx: -0.34, hy: 0.98, hz: -0.20, dx: 0.12, dy: 0.12, dz: 1, ex: -0.6, ey: -0.3, ez: -1, twist: -0.45, hips: -0.3, lean: 0.16, crouch: 0.16, cut: 0, lock: 0, kick: 0, adv: -foe - 0.95, sx: 0.18, sy: 1.36, sz: 0.46, syaw: 0, spitch: 0, sroll: 0, lx: 0.9, ly: -0.5, lz: 0, gripL: 0.2 });
     aim(f, W, L, r + 0.20, len, 'spine1', (d) => V(wound.x, wound.y + d * 0.25, wound.z - d)); const a = -foe - near;
@@ -58,14 +58,14 @@ export const ENDS: Record<string, End> = {
     const e = p1 + 1.25; W.T.key(e, { lock: 1, depth: len * 0.5 }).key(e + 0.22, { lock: 0, hx: -0.36, hy: 0.90, hz: 0.12, dy: -0.1, lean: 0.40, crouch: 0.30 }); pullOut(f, L, e + 0.06, 'spine1', wound, V(0, 1, 0), 50); return f.victor(W, e + 0.75, a + push - 0.05);
   } },
   /** Den Schild wegtreten, dann glatt hindurch. */
-  belly: { weight: blade(0.9), play(f, W, L, t) { const r = L.shield && W.shield && f.rnd() < 0.55 ? f.bash(W, t, true) : f.kick(W, t, true); return gut(f, W, L, r.t); } },
+  belly: { weight: stab(0.9), play(f, W, L, t) { const r = L.shield && W.shield && f.rnd() < 0.55 ? f.bash(W, t, true) : f.kick(W, t, true); return gut(f, W, L, r.t); } },
   /** Sein letzter Stoß geht daneben, der Gegenstoß nicht: in einer halben Sekunde vorbei. */
-  counter: { weight: (_f, W, L) => (W.weapon === 'blade' && L.weapon === 'blade' ? 1 : 0), play(f, W, L, t) { const k = f.beat(L, t + 0.26, f.rnd() < 0.5 ? 'stich' : 'oben', 0, false, 1.1); f.note(W, 'konter'); return gut(f, W, L, k + 0.06); } },
+  counter: { weight: (_f, W, L) => (W.weapon === 'blade' && W.F.stabs && L.weapon === 'blade' ? 1 : 0), play(f, W, L, t) { const k = f.beat(L, t + 0.26, f.rnd() < 0.5 && L.F.stabs ? 'stich' : 'oben', 0, false, 1.1); f.note(W, 'konter'); return gut(f, W, L, k + 0.06); } },
   // ---------- Klinge: Hiebe ----------
   /** Einmal um die eigene Achse, und die Klinge sitzt tief in der Seite. */
   whirl: { weight: blade(1.6), play(f, W, L, t) {
     const len = W.F.length.blade, r = f.beat(W, t + 0.26, 'tief', 0.08, L.shield, 1.2), foe = L.T.last('adv'), side = V(-0.17, 1.20, 0.03), k = f.whirl(W, r + 0.05, 0.60, 0.46); L.T.cut(r + 0.10); L.T.key(k - 0.06, { ...weak(L), hy: 1.0, lean: 0.06, nod: 0.05, twist: 0.35, ...(L.shield ? { syaw: 0.8, sx: 0.44, sy: 0.92 } : {}) });
-    aim(f, W, L, k - 0.10, len * 0.62, 'spine2', (d) => V(side.x + d, side.y - d * 0.15, side.z)); W.T.key(k - 0.10, { lock: 0, depth: -0.08 }).key(k, { lock: 1, depth: 0.15 }, true).key(k + 0.30, { lock: 1, depth: 0.20 }).key(k + 0.40, { lock: 0.2, depth: 0.0 }).key(k + 0.50, { lock: 0, hx: -0.66, hy: 1.30, hz: 0.30, dx: -0.8, dy: 0.1, dz: 0.5, twist: -0.55, lean: 0.12, adv: -foe - 1.35 });
+    aim(f, W, L, k - 0.10, len * (W.F.bite || 0.62), 'spine2', (d) => V(side.x + d, side.y - d * 0.15, side.z)); W.T.key(k - 0.10, { lock: 0, depth: -0.08 }).key(k, { lock: 1, depth: 0.15 }, true).key(k + 0.30, { lock: 1, depth: 0.20 }).key(k + 0.40, { lock: 0.2, depth: 0.0 }).key(k + 0.50, { lock: 0, hx: -0.66, hy: 1.30, hz: 0.30, dx: -0.8, dy: 0.1, dz: 0.5, twist: -0.55, lean: 0.12, adv: -foe - 1.35 });
     f.stick(W, L, k, 'spine2', side, true); f.hit = k; f.marks.push([k, 'end']); f.on(k, () => { L.F.blood.add(V(-0.16, 1.2, 0.05), 0.17, 0.2); L.F.jolt.twist.v += 4; f.w.shake(1.1); f.w.blood.spray(L.F.bodyPoint('spine2', side), V(0.8, 0.4, 0.2).applyAxisAngle(UP, L.F.yaw), 60, 2.2, 0.6); });
     L.T.cut(k); L.T.key(k + 0.10, { side: 0.85, lean: 0.20, tilt: 0.55, crouch: 0.20, nod: -0.1 }).key(k + 0.34, { side: 0.95, crouch: 0.27 }); pullOut(f, L, k + 0.38, 'spine2', side, V(-0.9, 0.45, 0.4), 130); f.topple(L, k + 0.46, f.rnd() < 0.6 ? 'deathSpin' : 'deathA', 'spine2', side); return f.after(W, k + 0.2, k + 1.25);
   } },
@@ -74,7 +74,7 @@ export const ENDS: Record<string, End> = {
     const len = W.F.length.blade, h = hamstring(f, W, L, t), foe = L.T.last('adv'), up = { ...BEATS.oben.wind, hy: 2.0, cut: 1, lock: 0, kick: 0 }; if (L.shield && f.rnd() < 0.6) { f.on(h + 0.34, () => f.dropShield(L.F)); L.shield = false; }
     // der erste Schlag von oben wird noch gehalten
     let k = h + 0.72; if (L.weapon === 'blade' && f.rnd() < 0.65) { f.note(L, 'hält noch einmal'); L.T.key(k - 0.12, { hx: -0.26, hy: 1.34, hz: 0.36, dx: 0.95, dy: 0.25, dz: 0.15, ex: -1, ey: -0.4, ez: 0, nod: -0.25, lean: 0.10 }); W.T.key(k - 0.16, { ...up, adv: -foe - 1.15 }).key(k, { hx: -0.10, hy: 1.52, hz: 0.50, dx: 0.10, dy: 0.02, dz: 1, twist: 0.34, lean: 0.30, stride: 0.7, crouch: 0.10, adv: -foe - 1.05 }, true); f.on(k, () => { f.w.sound('metal', 1.2); f.w.chips(W.F.contact(), V(0, 0.8, 0), 16, 'spark'); L.F.jolt.hand.v += 3; L.F.jolt.chest.v += 2.4; f.w.shake(0.7); }); L.T.key(k + 0.02, { hy: 1.30 }).key(k + 0.22, { ...weak(L), hx: -0.60, crouch: 0.46 }); k += 0.50; }
-    const at = (d: number) => V(-0.105, 1.485 - d, 0.015 - d * 0.1); aim(f, W, L, k - 0.12, len * 0.62, 'spine3', at, 1.5); f.note(W, 'schlüsselbein');
+    const at = (d: number) => V(-0.105, 1.485 - d, 0.015 - d * 0.1); aim(f, W, L, k - 0.12, len * (W.F.bite || 0.62), 'spine3', at, 1.5); f.note(W, 'schlüsselbein');
     W.T.key(k - 0.17, { ...up, lean: -0.14, adv: -foe - 1.02 }).key(k - 0.05, { depth: -0.12 }).key(k, { hx: -0.12, hy: 1.30, hz: 0.46, dx: 0.06, dy: -0.26, dz: 0.96, ex: -1, ey: -0.2, ez: -0.2, twist: 0.30, hips: 0.1, lean: 0.46, crouch: 0.20, stride: 0.74, lock: 1, depth: 0.25, adv: -foe - 0.80 }, true);
     f.stick(W, L, k, 'spine3', at(0), true); f.hit = k; f.marks.push([k, 'end']); f.on(k, () => { L.F.blood.add(V(-0.11, 1.43, 0.06), 0.19, 0.25); L.F.jolt.hip.v -= 2; L.F.jolt.chest.v -= 3; f.w.shake(1.4); f.w.blood.spray(L.F.bodyPoint('spine3', at(0)), V(-0.4, 1, 0.5).applyAxisAngle(UP, L.F.yaw), 70, 2.4, 0.6); W.F.blood.add(V(0.02, 1.35, 0.15), 0.08, 0.1); });
     L.T.cut(k); L.T.key(k + 0.08, { side: -0.42, tilt: -0.40, nod: -0.30, crouch: 0.49, lean: 0.20 }).key(k + 0.5, { nod: -0.10, lean: 0.26 }); f.on(k + 0.10, () => f.letGo(L.F));
@@ -82,20 +82,41 @@ export const ENDS: Record<string, End> = {
     const p = k + 0.38, q = p + 0.52; W.T.key(p, { depth: 0.25 }).key(p + 0.10, { depth: 0.19, lean: 0.24, adv: -foe - 0.88 }).key(p + 0.20, { depth: 0.24, lean: 0.36 }).key(p + 0.22, { kick: 0 }).key(p + 0.40, { kick: 1, ky: 0, kz: 0 }).key(q - 0.05, { depth: 0.22, lean: 0.20 }).key(q + 0.08, { lock: 1, depth: -0.05, lean: -0.10 }).key(q + 0.14, { lock: 0, kick: 1 }).key(q + 0.26, { kick: 0, hx: -0.46, hy: 1.70, hz: -0.12, dx: -0.3, dy: 0.7, dz: -0.5, twist: -0.6, lean: -0.05, adv: -foe - 1.05 });
     f.on(p + 0.06, () => { L.F.jolt.chest.v += 1.6; }); f.on(p + 0.22, () => { W.F.kickAt = (u, z) => L.F.bodyPoint('spine2', V(0.04, 1.24, 0.12)).add(V(0, u, z).applyAxisAngle(UP, W.F.yaw)); }); pullOut(f, L, q + 0.06, 'spine3', at(0), V(-0.3, 1, 0.8), 150); L.T.key(q + 0.05, { lean: 0.22 }).key(q + 0.22, { lean: 0.02, nod: -0.25 });
     // Und dann der letzte
-    const e = q + 0.50, n = V(0.05, 1.50, 0.05); aim(f, W, L, e - 0.12, len * 0.66, 'neck', (d) => V(n.x - d, n.y, n.z), 1.5); W.T.key(e, { ...ATTACKS.slash.strike, hy: 1.20, dy: 0.0, dx: 0.30, dz: 0.95, cut: 1, lock: 1, depth: 0.03, adv: -foe - 0.92, lean: 0.40 }, true).key(e + 0.12, { lock: 0, hx: 0.16, hy: 1.02, hz: 0.36, dx: 0.9, dy: -0.2, twist: 0.7 });
+    const e = q + 0.50, n = V(0.05, 1.50, 0.05); aim(f, W, L, e - 0.12, len * (W.F.bite || 0.66), 'neck', (d) => V(n.x - d, n.y, n.z), 1.5); W.T.key(e, { ...ATTACKS.slash.strike, hy: 1.20, dy: 0.0, dx: 0.30, dz: 0.95, cut: 1, lock: 1, depth: 0.03, adv: -foe - 0.92, lean: 0.40 }, true).key(e + 0.12, { lock: 0, hx: 0.16, hy: 1.02, hz: 0.36, dx: 0.9, dy: -0.2, twist: 0.7 });
     f.on(e, () => { f.w.sound('flesh', 1.2); f.w.shake(1); L.F.blood.add(n, 0.12, 0.2); f.w.blood.spray(L.F.bodyPoint('neck', n), V(-0.9, 0.5, 0.3).applyAxisAngle(UP, L.F.yaw), 110, 2.6, 0.6); }); f.topple(L, e + 0.03, 'deathA', 'neck', n, 2.35, 1.15); return f.after(W, e);
   } },
   /** Die Waffe fliegt davon, dann zwei Hiebe über Kreuz. */
   cross: { weight: (_f, W, L) => (W.weapon === 'blade' && L.weapon === 'blade' ? 1.3 : 0), play(f, W, L, t) {
     const len = W.F.length.blade, r = f.beat(W, t + 0.26, 'links', 0.08, false, 1.5); f.note(L, 'entwaffnet'); f.on(r + 0.01, () => { if (L.F.weapon === 'blade') f.fling(L.F, V(1.4, 4.2, 1.0), V(9, 2, 6)); }); L.T.cut(r + 0.05); L.T.key(r + 0.18, { hx: -0.62, hy: 1.35, hz: 0.10, gripR: 0.2, lean: -0.14, crouch: 0.10, nod: -0.05, ...(L.shield ? { syaw: 0.9, sx: 0.46, sy: 0.95 } : { sx: 0.52, sy: 1.25, sz: 0.15 }) });
     const foe = L.T.last('adv'), k1 = r + 0.36, k2 = k1 + 0.32, c1 = V(0.10, 1.36, 0.13), c2 = V(-0.08, 1.30, 0.13);
-    aim(f, W, L, k1 - 0.10, len * 0.72, 'spine3', (d) => V(c1.x - d, c1.y, c1.z - 0.04), 1.3); W.T.cut(r + 0.05); W.T.key(k1 - 0.12, { ...BEATS.rechts.wind, cut: 1, lock: 0, adv: -foe - 1.05 - len * 0.6 }).key(k1, { ...BEATS.rechts.hit, lock: 1, depth: 0, adv: -foe - 0.50 - len * 0.64 }, true).key(k1 + 0.07, { lock: 0, hx: 0.10, hy: 1.10, hz: 0.42, dx: 0.8, twist: 0.7 });
-    aim(f, W, L, k2 - 0.10, len * 0.72, 'spine3', (d) => V(c2.x + d, c2.y, c2.z - 0.04), 1.3); W.T.key(k2 - 0.12, { ...BEATS.links.wind, cut: 1, lock: 0, sx: 0.4 }).key(k2, { ...BEATS.links.hit, lock: 1, adv: -foe - 0.50 - len * 0.64 }, true).key(k2 + 0.10, { lock: 0, hx: -0.60, hy: 1.20, hz: 0.30, dx: -0.8, dz: 0.5, twist: -0.6 });
+    aim(f, W, L, k1 - 0.10, len * (W.F.bite || 0.72), 'spine3', (d) => V(c1.x - d, c1.y, c1.z - 0.04), 1.3); W.T.cut(r + 0.05); W.T.key(k1 - 0.12, { ...BEATS.rechts.wind, cut: 1, lock: 0, adv: -foe - 1.05 - len * 0.6 }).key(k1, { ...BEATS.rechts.hit, lock: 1, depth: 0, adv: -foe - 0.50 - len * 0.64 }, true).key(k1 + 0.07, { lock: 0, hx: 0.10, hy: 1.10, hz: 0.42, dx: 0.8, twist: 0.7 });
+    aim(f, W, L, k2 - 0.10, len * (W.F.bite || 0.72), 'spine3', (d) => V(c2.x + d, c2.y, c2.z - 0.04), 1.3); W.T.key(k2 - 0.12, { ...BEATS.links.wind, cut: 1, lock: 0, sx: 0.4 }).key(k2, { ...BEATS.links.hit, lock: 1, adv: -foe - 0.50 - len * 0.64 }, true).key(k2 + 0.10, { lock: 0, hx: -0.60, hy: 1.20, hz: 0.30, dx: -0.8, dz: 0.5, twist: -0.6 });
     f.on(k1, () => { f.w.sound('flesh', 0.9); f.w.shake(0.7); L.F.blood.add(c1, 0.13, 0.25); L.F.jolt.twist.v += 5; L.F.jolt.chest.v += 2; f.w.blood.spray(L.F.bodyPoint('spine3', c1), V(-0.7, 0.4, 0.7).applyAxisAngle(UP, L.F.yaw), 70, 2.2, 0.6); }); f.marks.push([k1, 'cross']);
     f.stick(W, L, k2, 'spine3', c2, true); f.fatal(L, k2, 'spine3', c2, 0.15, V(0.8, 0.45, 0.6), 120, ['deathD', 'deathSpin', 'deathC'], 0.04); return f.after(W, k2);
   } },
   /** Schild eingehakt oder vorbeigestochen: in den Hals. */
-  neck: { weight: (f, W) => (W.weapon === 'spear' ? (W.style.over ? 1 : 0.4) : 0.8) + 0 * f.a.s, play: neck },
+  neck: { weight: (f, W) => (W.weapon === 'spear' ? (W.style.over ? 1 : 0.4) : W.F.stabs ? 0.8 : 0) + 0 * f.a.s, play: neck },
+  // ---------- Zwei Klingen ----------
+  /** Beide Klingen zugleich über Kreuz, von oben nach unten. */
+  twinCross: { weight: (_f, W) => (W.off && W.weapon === 'blade' ? 2.6 : 0), play(f, W, L, t) {
+    const r = f.beat(W, t + 0.26, 'oben', 0.08, false, 1.3), len = W.F.length.blade, lo = W.F.offTip, foe = L.T.last('adv'), k = r + 0.44, cR = V(-0.09, 1.36, 0.10), cL = V(0.09, 1.36, 0.10); f.note(W, 'kreuzhieb mit beiden'); const up = { hx: -0.40, hy: 1.94, hz: -0.02, dx: -0.55, dy: 0.7, dz: -0.45, ex: -1, ey: 0, ez: -0.1 }, down = { hx: -0.02, hy: 1.16, hz: 0.46, dx: 0.42, dy: -0.12, dz: 0.90, ex: -1, ey: -0.3, ez: 0 };
+    W.T.cut(r + 0.05); W.T.key(k - 0.15, { ...up, ...left(up), twist: 0, lean: -0.16, hips: 0, crouch: 0.05, cut: 1, lock: 0, lockL: 0, adv: -foe - 1.05 - len * 0.5 }).key(k, { ...down, ...left(down), twist: 0, lean: 0.38, crouch: 0.18, stride: 0.8, lock: 1, lockL: 1, depth: 0, adv: -foe - 0.46 - len * 0.60 }, true).key(k + 0.08, { lock: 0, lockL: 0 }).key(k + 0.20, { hx: 0.16, hy: 0.86, hz: 0.38, dx: 0.8, dy: -0.4, dz: 0.4, ...left({ hx: 0.16, hy: 0.86, hz: 0.30, dx: 0.8, dy: -0.4, dz: 0.4 }) });
+    aim(f, W, L, k - 0.12, len * (W.F.bite || 0.7), 'spine3', () => V(cL.x, cL.y, cL.z - 0.05), 1.4); f.on(k - 0.12, () => { W.F.reachL = lo * 0.7; W.F.targetL = () => L.F.bodyPoint('spine3', V(cR.x, cR.y, cR.z - 0.05)); }); L.T.cut(r + 0.10); L.T.key(k - 0.03, { ...weak(L), hx: -0.60, hy: 1.30, hz: 0.12, lean: -0.10, ...(L.shield ? { syaw: 0.9, sx: 0.48, sy: 0.92 } : {}) });
+    f.on(k, () => { L.F.blood.add(cL, 0.13, 0.3); W.F.offBlood.value = 0.9; f.w.shake(1.2); for (const x of [-0.7, 0.7]) f.w.blood.spray(L.F.bodyPoint('spine3', V(-x * 0.1, 1.36, 0.12)), V(x, 0.5, 0.7).applyAxisAngle(UP, L.F.yaw), 60, 2.3, 0.6); }); f.stick(W, L, k, 'spine3', cR, true); f.fatal(L, k, 'spine3', cR, 0.15, V(0, 0.5, 0.9), 120, ['deathD', 'deathC', 'deathA'], 0.05); return f.after(W, k);
+  } },
+  /** Zweimal um die eigene Achse: erst die rechte Klinge in die Seite, dann die linke in den Hals. */
+  twinWhirl: { weight: (_f, W) => (W.off && W.weapon === 'blade' ? 2.2 : 0), play(f, W, L, t) {
+    const len = W.F.length.blade, r = f.beat(W, t + 0.26, 'links', 0.08, false, 1.2), foe = L.T.last('adv'), side = V(-0.17, 1.18, 0.03), k = f.whirl(W, r + 0.05, 0.54, 0.46), q = k + 0.46, n = V(-0.05, 1.50, 0.02); f.note(W, 'doppelte drehung'); W.T.key(r + 0.20, left({ hx: -0.50, hy: 1.36, hz: 0.10, dx: -0.8, dy: 0.1, dz: 0.5 }));
+    aim(f, W, L, k - 0.10, len * (W.F.bite || 0.64), 'spine2', (d) => V(side.x + d, side.y, side.z)); W.T.key(k - 0.10, { lock: 0, depth: -0.08 }).key(k, { lock: 1, depth: 0.12 }, true).key(k + 0.08, { lock: 0, depth: 0 }); f.on(k, () => { f.w.sound('flesh', 1); f.w.shake(0.9); L.F.blood.add(V(-0.16, 1.18, 0.05), 0.15, 0.2); L.F.jolt.twist.v += 5; f.w.blood.spray(L.F.bodyPoint('spine2', side), V(0.8, 0.4, 0.2).applyAxisAngle(UP, L.F.yaw), 60, 2.2, 0.6); W.F.bladeBlood.value = 0.9; }); f.marks.push([k, 'twin']);
+    L.T.cut(r + 0.10); L.T.key(k - 0.06, { ...weak(L), hy: 1.0 }).key(k + 0.12, { side: 0.55, lean: 0.10, tilt: 0.40, crouch: 0.16, nod: -0.15 }); const v = W.T.last('turn'); W.T.key(k + 0.22, { turn: v - 2.6, twist: 0.3, hy: 1.2, hx: -0.5, hz: 0.1, dx: -0.7, dz: 0.4 }).key(q, { turn: v - 2 * Math.PI, twist: -0.45, lean: 0.24, lockL: 1, ...left({ hx: -0.10, hy: 1.50, hz: 0.48, dx: 0.45, dy: 0.05, dz: 0.88 }), adv: -foe - 0.50 - W.F.offTip * 0.62 }, true).key(q + 0.16, { lockL: 0.6 }).key(q + 0.26, { lockL: 0, sx: 0.0, qx: 0.6 });
+    f.on(q - 0.12, () => { f.w.sound('swing', 1.4); W.F.reachL = W.F.offTip * 0.68; W.F.targetL = () => L.F.bodyPoint('neck', V(n.x + 0.10, n.y, n.z)); }); f.on(q, () => { W.F.offBlood.value = 0.9; }); f.stick(W, L, q, 'neck', n, true); f.fatal(L, q, 'neck', n, 0.12, V(0.9, 0.55, 0.3), 130, ['deathSpin', 'deathSpin', 'deathA'], 0.10, true); return f.after(W, q);
+  } },
+  /** Die zweite Klinge fliegt ihm in die Brust, die erste gibt ihm den Rest. */
+  twinThrow: { weight: (_f, W) => (W.off && W.weapon === 'blade' && W.F.kind.off !== 'dagger' ? 1.4 : 0), play(f, W, L, t) {
+    const r = f.kick(W, t, true), foe = L.T.last('adv') - 0.25, k0 = r.t + 0.26, k = k0 + 0.13, wound = V(0.04, 1.33, 0.12); f.note(W, 'wirft das zweite schwert'); L.T.key(r.t + 0.2, { adv: foe }); W.T.key(r.t + 0.12, { ...left({ hx: -0.34, hy: 1.86, hz: -0.22, dx: 0, dy: 0.6, dz: -0.8 }), twist: 0.5, lean: -0.1, adv: -foe - 1.9 }).key(k0, { ...left({ hx: -0.12, hy: 1.55, hz: 0.55, dx: 0, dy: 0.2, dz: 1 }), twist: -0.5, lean: 0.34, stride: 0.85 }, true).key(k0 + 0.2, { sx: 0.24, sy: 1.0, sz: 0.34 });
+    f.on(k0, () => { const o = W.F.off; if (o) f.launch(o, W.F.offTip, k0, k, () => L.F.bodyPoint('spine3', wound), (dir) => { L.F.impale(o, 'spine3', 0.16, dir); }, 2); W.F.kind.off = null; }); W.off = false; f.on(k, () => { f.w.sound('flesh', 1.2); f.w.shake(1); L.F.blood.add(wound, 0.13, 0.2); L.F.jolt.chest.v += 4; f.w.blood.spray(L.F.bodyPoint('spine3', wound), V(0, 0.4, 1).applyAxisAngle(UP, L.F.yaw), 60, 2, 0.5); }); L.T.key(k + 0.12, { lean: -0.18, crouch: 0.18, nod: 0.3, adv: foe - 0.2, hx: -0.1, hy: 1.25, hz: 0.25 }).key(k + 0.45, { ...KNEE, lean: 0.2, nod: 0.35 }); f.on(k + 0.1, () => { f.letGo(L.F); f.dropShield(L.F); }); L.shield = false; const F0 = foe - 0.2;
+    const e = k + 0.62, n = V(0.05, 1.50, 0.05), len = W.F.length.blade; aim(f, W, L, e - 0.12, len * (W.F.bite || 0.66), 'neck', () => n, 1.5); W.T.key(e - 0.16, { ...BEATS.rechts.wind, cut: 1, lock: 0, adv: -F0 - 1.4 }).key(e, { ...ATTACKS.slash.strike, hy: 1.15, dy: -0.1, dx: 0.3, dz: 0.95, cut: 1, lock: 1, depth: 0, adv: -F0 - 0.50 - len * 0.62, lean: 0.4 }, true).key(e + 0.12, { lock: 0, hx: 0.16, hy: 1.02, hz: 0.36, dx: 0.9, twist: 0.7 }); f.stick(W, L, e, 'neck', n, true); f.hit = e; f.marks.push([e, 'end']); f.on(e, () => { L.F.blood.add(n, 0.12, 0.2); }); f.topple(L, e + 0.05, 'deathA', 'neck', n, 2.35, 1.2); return f.after(W, e);
+  } },
   // ---------- Mit dem Schild ----------
   /** Nur mit der Kante des Schildes, bis er liegen bleibt. */
   rim: { weight: (_f, W) => (W.shield && !W.F.poled ? 1.3 : 0), play(f, W, L, t) {
@@ -109,7 +130,7 @@ export const ENDS: Record<string, End> = {
   } },
   // ---------- Im Sprung ----------
   /** Hoch über den Schild, die Waffe von oben hinein. */
-  leap: { weight: (_f, W) => (W.weapon === 'spear' ? 1 : 1.3), play(f, W, L, t) {
+  leap: { weight: (_f, W) => (W.weapon === 'spear' ? 1 : W.F.stabs ? 1.3 : 0), play(f, W, L, t) {
     const sp = W.weapon === 'spear', len = W.F.length[W.weapon], r = f.kick(W, t, true), foe = L.T.last('adv'), go = r.t + 0.02, gap = sp ? 1.05 : 0.86, k = f.leap(W, go, gap, 0.72), at = (d: number) => V(0.03 - d * 0.15, 1.52 - d, 0.05 - d * 0.35); f.note(W, 'sprungstoß');
     const o = W.T.get('over', go) > 0.5; if (!o) W.T.key(go + 0.16, { over: 0 }).key(go + 0.161, { over: 1 }); W.T.key(go + 0.36, { hx: -0.24, hy: 2.02, hz: 0.02, dx: 0.02, dy: -0.35, dz: 0.92, ex: -1, ey: -0.1, ez: -0.1, cut: 0, lock: 0, over: 1 }); aim(f, W, L, k - 0.12, len, 'neck', at, 1.4); W.T.key(k - 0.08, { depth: -0.15, lock: 0 }).key(k, { lock: 1, depth: sp ? 0.30 : 0.24, hx: -0.08, hy: 1.62, hz: 0.40, dx: 0, dy: -0.75, dz: 0.65, twist: 0.3, lean: 0.42 }, true);
     L.T.cut(k - 0.30); L.T.key(k - 0.06, { nod: -0.35, lean: -0.12, crouch: 0.16, ...(L.shield ? { sy: 1.20, sx: 0.36, syaw: 0.6, spitch: -0.3 } : {}) }); f.stick(W, L, k, 'neck', at(0)); f.hit = k; f.marks.push([k, 'end']); f.on(k, () => { L.F.blood.add(V(0.03, 1.48, 0.07), 0.15, 0.2); f.w.shake(1.3); L.F.jolt.hip.v -= 2; });
@@ -119,7 +140,7 @@ export const ENDS: Record<string, End> = {
   missedLeap: { weight: (_f, W, L) => (W.weapon === 'blade' && L.weapon === 'blade' ? 0.9 : 0), play(f, W, L, t) {
     const len = W.F.length.blade, k0 = f.leap(L, t, 0.95, 0.66), way = f.rnd() < 0.5 ? 0.62 : -0.62, lat = W.T.get('lat', t), G = f.guard(W), foe = L.T.last('adv'); f.note(L, 'springt ins Leere'); f.marks.push([k0, 'leap']); L.T.key(k0, { ...BEATS.oben.hit, hy: 1.0, dy: -0.5, lean: 0.55, cut: 1 }, true).key(k0 + 0.14, { crouch: 0.40, lean: 0.66, nod: 0.3, stride: 0.86, hy: 0.62, hz: 0.45 });
     W.T.cut(k0 - 0.30); W.T.key(k0 - 0.02, { lat: lat + way, side: way * 0.5, crouch: 0.16, lean: 0.02, twist: -0.5, hx: -0.50, hy: 1.72, hz: -0.06, dx: -0.3, dy: 0.75, dz: -0.5, ex: -1, ey: 0, ez: 0, cut: 1, lock: 0, ...(W.shield ? { sx: G.sx! + 0.1, sy: G.sy!, syaw: 0.4 } : {}) });
-    const k = k0 + 0.26, n = V(way > 0 ? -0.05 : 0.05, 1.52, -0.04); aim(f, W, L, k - 0.10, len * 0.66, 'neck', (d) => V(n.x, n.y - d, n.z), 1.4); W.T.key(k, { hx: -0.10, hy: 1.10, hz: 0.42, dx: 0.1, dy: -0.35, dz: 0.92, twist: 0.4, lean: 0.44, crouch: 0.2, side: 0, lock: 1, depth: 0.10, adv: -foe - 0.62 }, true).key(k + 0.20, { lock: 1, depth: 0.12 }).key(k + 0.32, { lock: 0, hy: 1.3, hz: 0.2, lean: 0.12 });
+    const k = k0 + 0.26, n = V(way > 0 ? -0.05 : 0.05, 1.52, -0.04); aim(f, W, L, k - 0.10, len * (W.F.bite || 0.66), 'neck', (d) => V(n.x, n.y - d, n.z), 1.4); W.T.key(k, { hx: -0.10, hy: 1.10, hz: 0.42, dx: 0.1, dy: -0.35, dz: 0.92, twist: 0.4, lean: 0.44, crouch: 0.2, side: 0, lock: 1, depth: 0.10, adv: -foe - 0.62 }, true).key(k + 0.20, { lock: 1, depth: 0.12 }).key(k + 0.32, { lock: 0, hy: 1.3, hz: 0.2, lean: 0.12 });
     f.stick(W, L, k, 'neck', n, true); f.hit = k; f.marks.push([k, 'end']); f.on(k, () => { L.F.blood.add(n, 0.14, 0.2); L.F.jolt.hip.v -= 2; f.w.shake(1); }); pullOut(f, L, k + 0.24, 'neck', n, V(0.3, 1, 0.3), 110); f.topple(L, k + 0.12, 'deathA', 'neck', n, 2.35, 1.3); return f.after(W, k);
   } },
 };

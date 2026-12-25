@@ -6,7 +6,7 @@ import { PILUM_BENT } from './gear.ts';
 import type { Fighter, Place, Prop } from './fighter.ts';
 import type { Drops } from './blood.ts';
 import { Tracks, type Values } from './tracks.ts';
-import { AFTER, ATTACKS, BEATS, guardOf, READY, RUN, type Attack, type Beat, type BeatName, type Pose, type Style } from './book.ts';
+import { AFTER, ATTACKS, BEATS, guardOf, left, OFF_GUARD, READY, RUN, type Attack, type Beat, type BeatName, type Pose, type Style } from './book.ts';
 import { FULL, type Arms } from './cast.ts';
 import { chooseEnd, ENDS } from './ends.ts';
 import { SAX_DIR } from './fighter.ts';
@@ -21,8 +21,8 @@ export interface World { blood: Drops; sound(n: SoundName, power?: number): void
 export interface Choice { winner: 'roman' | 'german'; seed: number; length?: 'short' | 'middle' | 'long'; opening?: string; end?: string; /** nur zum Prüfen: feste Folge aus Angriff und Antwort */ script?: [string, Answer, string?][]; /** halber Abstand der Felder, von denen aus sie beginnen */ start?: number; arms?: { roman?: Arms; german?: Arms } }
 export type Answer = 'block' | 'deflect' | 'back' | 'side' | 'parry' | 'graze' | 'open' | 'pilumBreaks' | 'chop' | 'stamp';
 /** Was der Planer über einen Mann weiß. */
-export interface Side { F: Fighter; T: Tracks; s: 1 | -1; foe: Side; weapon: 'spear' | 'blade'; shield: boolean; style: Style; nerve: number; tired: number; hurt: number; loaded: boolean; memory: string[] }
-interface Flight { o: THREE.Object3D; from: THREE.Vector3; to: () => THREE.Vector3; t0: number; t1: number; tip: number; arc: number; land: (dir: THREE.Vector3) => void }
+export interface Side { F: Fighter; T: Tracks; s: 1 | -1; foe: Side; weapon: 'spear' | 'blade'; shield: boolean; /** zweite Klinge links */ off: boolean; style: Style; nerve: number; tired: number; hurt: number; loaded: boolean; memory: string[] }
+interface Flight { o: THREE.Object3D; from: THREE.Vector3; to: () => THREE.Vector3; t0: number; t1: number; tip: number; arc: number; land: (dir: THREE.Vector3) => void; spins?: number }
 
 /** Was ein Mann bei sich trägt. Bleibt von Kampf zu Kampf erhalten: wer seinen Speer verliert, kämpft mit der Klinge weiter. */
 export type { Arms };
@@ -34,15 +34,16 @@ export class Fight {
   constructor(R: Fighter, G: Fighter, w: World, center: THREE.Vector3, axis: number, choice: Choice) {
     this.R = R; this.G = G; this.w = w; this.center = center.clone(); this.axis = axis; this.choice = choice;
     let s = Math.floor(choice.seed * 2147483000) + 7; this.rnd = () => (s = (s * 48271) % 2147483647) / 2147483647; for (let i = 0; i < 5; i++) this.rnd();
-    const side = (F: Fighter, sg: 1 | -1): Side => ({ F, T: F.tracks, s: sg, foe: null as unknown as Side, ...(choice.arms?.[F.man.kind] ?? FULL), loaded: false, nerve: 0.3 + this.rnd() * 0.7, tired: 0, hurt: 0, memory: [],
+    const arms = (F: Fighter): Arms => choice.arms?.[F.man.kind] ?? FULL;
+    const side = (F: Fighter, sg: 1 | -1): Side => ({ F, T: F.tracks, s: sg, foe: null as unknown as Side, weapon: arms(F).weapon, shield: arms(F).shield, off: !!arms(F).off, loaded: false, nerve: 0.3 + this.rnd() * 0.7, tired: 0, hurt: 0, memory: [],
       style: { roman: F.man.kind === 'roman', over: this.rnd() < (F.man.kind === 'roman' ? 0.25 : 0.65), high: this.rnd() < 0.35, stride: this.j(-0.05, 0.08), shield: this.j(-0.05, 0.05), hand: this.j(-0.05, 0.05), deep: this.j(-0.03, 0.05) } });
-    this.a = side(R, 1); this.b = side(G, -1); this.a.foe = this.b; this.b.foe = this.a; for (const x of [this.a, this.b]) x.F.equip(x.weapon, x.shield); this.write();
+    this.a = side(R, 1); this.b = side(G, -1); this.a.foe = this.b; this.b.foe = this.a; for (const x of [this.a, this.b]) x.F.equip(arms(x.F)); this.write();
   }
   on(t: number, f: () => void) { this.events.push({ t, f }); }
   j(a: number, b: number) { return a + (b - a) * this.rnd(); }
   pick<T extends string>(w: Partial<Record<T, number>>): T { const e = Object.entries(w) as [T, number][]; let r = this.rnd() * e.reduce((n, [, x]) => n + Math.max(0, x), 0); for (const [k, x] of e) if (x > 0 && (r -= x) <= 0) return k; return e.find(([, x]) => x > 0)![0]; }
   note(x: Side, what: string) { this.story.push(`${x.F.man.kind === 'roman' ? 'R' : 'G'}:${what}`); }
-  guard(x: Side) { return guardOf(x.weapon, x.shield, x.style, x.tired + x.hurt * 0.6); }
+  guard(x: Side) { const g = guardOf(x.weapon, x.shield, x.style, x.tired + x.hurt * 0.6); return x.off ? { ...g, ...OFF_GUARD } : g; }
   /** Abstand der beiden zum Zeitpunkt t. */
   gap(t: number) { return -(this.a.T.get('adv', t) + this.b.T.get('adv', t)); }
   wish() { const s = +(this.a.weapon === 'spear') + +(this.b.weapon === 'spear'); return s === 2 ? 2.75 : s === 1 ? 2.25 : 1.85; }
@@ -59,7 +60,7 @@ export class Fight {
   /** Der Angreifer wartet nicht: er wirft und rennt, stürmt mit dem Speer voraus oder kommt gleich mit der Klinge. */
   open(W: Side, L: Side): { t: number; next?: Side } {
     const place = this.choice.start ?? this.j(1.2, 2.6), gap = place * 2, spear = W.weapon === 'spear', how = this.choice.opening ?? this.pick(spear ? { throw: gap > 2 ? 1.2 : 0, charge: 1, volley: gap > 2.2 && L.weapon === 'spear' ? 0.8 : 0, drop: gap < 2 ? 1 : 0.35 } : { charge: 1, leapIn: gap > 2.2 ? 0.3 : 0, meet: gap > 2.2 && L.weapon === 'blade' ? 0.6 : 0 }); this.story.push(how);
-    for (const x of [this.a, this.b]) x.T = x.F.tracks = new Tracks({ ...READY(x.style), ...(x.weapon === 'blade' ? { hx: -0.33, hy: 0.86, hz: 0.10, dx: 0.06, dy: -0.42, dz: 0.9 } : {}), adv: -place });
+    for (const x of [this.a, this.b]) x.T = x.F.tracks = new Tracks({ ...READY(x.style), ...(x.weapon === 'blade' ? { hx: -0.33, hy: 0.86, hz: 0.10, dx: 0.06, dy: -0.42, dz: 0.9 } : {}), ...(x.off ? { ...OFF_GUARD, sy: 0.90, sz: 0.16, qy: -0.3 } : {}), adv: -place });
     this.anchor = W.s * Math.max(0, place - 0.85); const t = 0.05; if (L.weapon === 'blade' || how !== 'volley') this.shoulder(L, t + 0.04);
     if (spear && how === 'drop') { this.on(t + 0.12, () => this.toss(W.F, V(-1.2, 0.8, 0.5))); this.draw(W, t + 0.12, V()); return { t: this.rush(W, t + 0.05, 'blade'), next: W }; }
     if (spear && how !== 'charge') { // werfen, losrennen, im Lauf ziehen
@@ -72,20 +73,23 @@ export class Fight {
   phrase(A: Side, t: number): { t: number; next?: Side } {
     if (A.weapon === 'spear' || A.foe.weapon === 'spear') { const S = A.weapon === 'spear' ? A : A.foe; const r = this.exchange(S, t); if (S.weapon === 'spear' && this.rnd() < 0.7) { const d = this.draw(S, r.t, this.rnd() < 0.5 && S.foe.shield ? V(0.2, 1.0, 4.4) : V(-0.9, 0.6, 0.3)); return { t: d - 0.32, next: S.foe }; } return r; }
     // Klinge auf Klinge
-    let k = t + this.closeIn(A, t), name = this.pick(this.fresh(A, { oben: 1.2, rechts: 2, links: 1, tief: 0.8, stich: 1 })) as BeatName, C = A; const n = this.beats + Math.floor(this.j(-0.6, 1.99)), t0 = k; this.note(A, 'folge' + n);
+    let k = t + this.closeIn(A, t), name = this.pick(this.fresh(A, this.can(A, { oben: 1.2, rechts: 2, links: 1, tief: 0.8, stich: 1 }))) as BeatName, C = A; const n = this.beats + Math.floor(this.j(-0.6, 1.99)), t0 = k; this.note(A, 'folge' + n);
     for (let i = 0; i < n; i++) {
       const D = C.foe, shield = D.shield && this.rnd() < 0.42; this.beat(C, k, name, this.ground(C, k), shield); C.tired += 0.03; C.memory.push(name); if (i === n - 1) break;
-      if (this.rnd() < (shield ? 0.35 : 0.52)) { C = D; name = this.pick(this.fresh(C, { oben: 1, rechts: 2, links: 1, tief: 0.8, stich: 1.1 })) as BeatName; } else name = this.pick(AFTER[name]);
+      if (C.off && this.rnd() < 0.6) k = this.echo(C, k, name, shield);
+      if (this.rnd() < (C.off ? 0.25 : shield ? 0.35 : 0.52)) { C = D; name = this.pick(this.fresh(C, this.can(C, { oben: 1, rechts: 2, links: 1, tief: 0.8, stich: 1.1 }))) as BeatName; } else name = this.pick(this.can(C, AFTER[name]) as Partial<Record<BeatName, number>>);
       k += this.j(0.36, 0.47) * (1 + 0.25 * Math.min(1, C.tired));
     }
     const turn = this.spin.last('turn'); this.spin.hold(t0 - 0.1, 'turn'); this.spin.key(k + 0.1, { turn: turn + this.j(0.25, 0.85) * (this.rnd() < 0.5 ? -1 : 1) }); // dabei umeinander herum
     const D = C.foe, calm = A.hurt + D.hurt, W = this.choice.winner === 'roman' ? this.a : this.b;
     const tail = this.pick(this.once({ wunde: calm > 1.6 ? 0.3 : 1.7 * (D === W ? 0.6 : 1), bindung: 0.8, tritt: 0.8, stoss: C.shield ? 0.9 : 0, duck: 0.5, ausweichen: 0.6, weiter: 0.3 }));
-    if (tail === 'wunde') return this.strike(C, this.pick({ slash: 1.4, backhand: 1.2, legCut: 1, stabOver: 0.5, thrust: 0.6 }), 'graze', k + 0.08);
+    if (tail === 'wunde') return this.strike(C, this.pick(this.can(C, { slash: 1.4, backhand: 1.2, legCut: 1, stabOver: 0.5, thrust: 0.6 })) as keyof typeof ATTACKS, 'graze', k + 0.08);
     if (tail === 'bindung') return this.bind(C, k + 0.30); if (tail === 'tritt') return this.kick(C, k + 0.10, this.rnd() < 0.4); if (tail === 'stoss') return this.bash(C, k + 0.10, this.rnd() < 0.4); if (tail === 'duck') return this.duck(C, k + 0.08);
-    if (tail === 'ausweichen') return this.strike(C, this.pick({ slash: 1, thrust: 1.2, backhand: 0.8 }), 'side', k + 0.08);
+    if (tail === 'ausweichen') return this.strike(C, this.pick(this.can(C, { slash: 1, thrust: 1.2, backhand: 0.8 })) as keyof typeof ATTACKS, 'side', k + 0.08);
     return { t: k + 0.12, next: this.rnd() < 0.5 ? D : C };
   }
+  /** Mit der Axt sticht man nicht. */
+  can(x: Side, w: Partial<Record<string, number>>): Record<string, number> { return Object.fromEntries(Object.entries(w).filter(([k]) => x.F.stabs || x.weapon === 'spear' || !['stich', 'thrust', 'stabOver'].includes(k))) as Record<string, number>; }
   private seen: string[] = [];
   /** Auffälliges kommt in einem Kampf nicht zweimal. */
   once(w: Record<string, number>) { const k = this.pick(Object.fromEntries(Object.entries(w).map(([n, x]) => [n, this.seen.includes(n) ? x * (n === 'wunde' ? 0.5 : 0.05) : x]))); this.seen.push(k); return { [k]: 1 }; }
@@ -98,7 +102,7 @@ export class Fight {
   }
   /** Ein Takt: Klinge trifft bei k auf Klinge oder Schild. `push` = so weit weicht der andere. */
   beat(A: Side, k: number, name: BeatName, push: number, onShield: boolean, power = 1) {
-    const D = A.foe, b: Beat = BEATS[name], ra = A.F.length.blade * b.reach, rd = D.F.length.blade * 0.5, dz = (p: Pose) => p.dz! / Math.hypot(p.dx!, p.dy!, p.dz!), zA = 0.58 + dz(b.hit) * ra, zD = onShield ? 0.52 : 0.44 + dz(b.parry) * rd, at = A.T, dt = D.T, foe = dt.last('adv') - push, adv = -(zA + zD) - foe; this.marks.push([k, name]);
+    const D = A.foe, b: Beat = BEATS[name], ra = A.F.length.blade * (A.F.bite || b.reach), rd = D.F.length.blade * 0.5, dz = (p: Pose) => p.dz! / Math.hypot(p.dx!, p.dy!, p.dz!), zA = 0.58 + dz(b.hit) * ra, zD = onShield ? 0.52 : 0.44 + dz(b.parry) * rd, at = A.T, dt = D.T, foe = dt.last('adv') - push, adv = -(zA + zD) - foe; this.marks.push([k, name]);
     const aside: Pose = A.shield && name !== 'links' ? { sx: 0.32, sz: 0.28, syaw: 0.45, sy: this.guard(A).sy! } : {};
     at.hold(k - 0.24, 'lock', 'adv', 'lat'); at.key(k - 0.12, { ...b.wind, cut: 1, lock: 0, kick: 0, adv: Math.min(at.last('adv') + 0.6, adv - 0.10) }).key(k, { ...b.hit, ...aside, lock: 1, depth: 0, u: b.u, v: b.v, adv }, true).key(k + 0.05, { lock: 0 });
     dt.hold(k - 0.22, 'lock', 'adv', 'lat'); if (onShield) { const g = this.guard(D), S = SHIELD[b.aim]; dt.key(k - 0.02, { ...g, lock: 0, cut: 0, kick: 0, sy: g.sy! + S.up, sz: 0.52, spitch: S.pitch, syaw: 0, crouch: g.crouch! + S.crouch, lean: S.lean, nod: S.nod }).key(k + 0.01, { adv: foe }); } else dt.key(k - 0.01, { ...b.parry, ...(D.shield ? { sx: 0.30, syaw: 0.45, sz: 0.28 } : {}), lock: 1, cut: 1, kick: 0 }, true).key(k + 0.01, { adv: foe }).key(k + 0.05, { lock: 0 });
@@ -106,6 +110,13 @@ export class Fight {
     this.on(k - 0.14, () => { this.w.sound('swing', 0.8 * power); A.F.reach = ra; A.F.target = onShield ? (u, v, d) => D.F.shieldPoint(u, v, d) : M; if (!onShield) { D.F.reach = rd; D.F.target = M; } });
     this.on(k, () => { const J = D.F.jolt; if (onShield) { this.hitFx(A, 'wood', 0.8 * power); J.shieldZ.v -= 1.6 * power; J.shieldPitch.v += (b.aim === 'high' ? -2.4 : 1.2) * power; J.shieldYaw.v += this.jr(-2.5, 2.5) * power; } else { this.w.sound('metal', 0.8 * power); this.w.chips(M(), V(Math.sin(A.F.yaw), 0.7, Math.cos(A.F.yaw)), 12, 'spark'); J.hand.v += 1.5 * power; A.F.jolt.hand.v += 1.1 * power; } J.chest.v += 1.1 * power; J.hip.v -= 0.4 * power; });
     return k;
+  }
+  /** Zweiter Schlag mit der linken Klinge, kaum dass der erste sitzt. */
+  echo(A: Side, k0: number, name: BeatName, onShield: boolean) {
+    const D = A.foe, n: BeatName = name === 'links' ? 'rechts' : name === 'stich' ? 'oben' : 'links', b: Beat = BEATS[name === 'links' ? 'oben' : 'rechts'], k = k0 + 0.20, W = left(b.wind), H = left(b.hit), reach = A.F.offTip * 0.7, at = A.T, dt = D.T; this.marks.push([k, 'echo']); void n;
+    at.key(k - 0.11, { ...W, lockL: 0, twist: 0.45 }).key(k, { ...H, lockL: 1, twist: -0.30, lean: 0.32 }, true).key(k + 0.05, { lockL: 0 }).key(k + 0.24, OFF_GUARD); const M = () => { const y = A.F.yaw; return A.F.pos.clone().lerp(D.F.pos, 0.56).add(V(Math.cos(y) * 0.10, b.y - 0.02, -Math.sin(y) * 0.10)); };
+    if (!onShield) dt.key(k - 0.02, { ...BEATS.links.parry, lock: 1, cut: 1 }, true).key(k + 0.05, { lock: 0 }); this.on(k - 0.12, () => { this.w.sound('swing', 0.8); A.F.reachL = reach; A.F.targetL = onShield ? () => D.F.shieldPoint(-0.4, 0.4, 0) : M; if (!onShield) { D.F.target = M; D.F.reach = D.F.length.blade * 0.5; } });
+    this.on(k, () => { const J = D.F.jolt; this.w.sound(onShield ? 'wood' : 'metal', 0.7); this.w.chips(onShield ? D.F.shieldPoint(-0.4, 0.4, 0) : M(), V(0, 0.6, 0), 9, onShield ? 'wood' : 'spark'); J.chest.v += 0.9; J.hand.v += onShield ? 0 : 1; J.shieldZ.v -= onShield ? 1.3 : 0; }); return k;
   }
   /** Klinge an Klinge, Gesicht an Gesicht. Dann stößt oder köpft einer den anderen weg. */
   bind(A: Side, k: number): { t: number; next?: Side } {
@@ -145,13 +156,13 @@ export class Fight {
   /** Ein Schlagabtausch. `next` ist gesetzt, wenn einer eine Lücke gerissen hat und sofort nachsetzen darf. */
   exchange(A: Side, t: number, fix?: [string, Answer, string?]): { t: number; next?: Side } {
     const D = A.foe, W = this.choice.winner === 'roman' ? this.a : this.b, both = A.shield && D.shield;
-    const name = fix ? fix[0] : this.pick(this.fresh(A, A.weapon === 'spear' ? (A.style.over ? { overHigh: 2, overLow: 1.2, overMid: 1, throwSpear: this.gap(t) > 2 ? 0.7 : 0, bash: 0.35, kick: 0.5 } : { underMid: 2, underLow: 1.1, underHigh: 1.1, throwSpear: this.gap(t) > 2 ? 0.35 : 0, bash: 0.35, kick: 0.5 }) : { thrust: 1.7, slash: 1.5, backhand: 1, stabOver: 1, legCut: 0.9, bash: both ? 1.2 : 0, kick: 0.9 }));
+    const name = fix ? fix[0] : this.pick(this.fresh(A, A.weapon === 'spear' ? (A.style.over ? { overHigh: 2, overLow: 1.2, overMid: 1, throwSpear: this.gap(t) > 2 ? 0.7 : 0, bash: 0.35, kick: 0.5 } : { underMid: 2, underLow: 1.1, underHigh: 1.1, throwSpear: this.gap(t) > 2 ? 0.35 : 0, bash: 0.35, kick: 0.5 }) : this.can(A, { thrust: 1.7, slash: 1.5, backhand: 1, stabOver: 1, legCut: 0.9, bash: both ? 1.2 : 0, kick: 0.9 })));
     if (name === 'bash' && A.shield) return this.bash(A, t, false); if (name === 'kick' || name === 'bash') return this.kick(A, t, false);
 if (name === 'throwSpear') { t = this.throwSpear(A, t, this.pick<'deflect' | 'stick' | 'dodge'>(D.shield ? { deflect: 1, stick: 1.2, dodge: 0.7 } : { dodge: 1 })); return { t: this.rush(A, t, 'blade'), next: A }; }
     const m = ATTACKS[name as keyof typeof ATTACKS], answers: Partial<Record<Answer, number>> = D.shield ? { block: 1.4, deflect: 1.4, back: 0.4, side: 1 } : { back: 1, side: 2 };
     if (A.weapon === 'blade' && D.weapon === 'blade') answers.parry = D.shield ? 0.8 : 2.4;
     answers.graze = D === W ? 0.45 : 0.9; if (A.hurt + D.hurt > 1.4) answers.graze = 0.15;
-    if (A.weapon === 'spear' && D.shield && m.aim !== 'low') { if (A.style.roman && !A.style.over) answers.pilumBreaks = 3; if (D.weapon === 'blade') answers.chop = 3; if (m.aim === 'mid' || !A.style.roman) answers.stamp = D.weapon === 'blade' ? 1.6 : 1.4; }
+    if (A.weapon === 'spear' && D.shield && m.aim !== 'low') { if (A.F.kind.lance === 'pilum' && !A.style.over) answers.pilumBreaks = 3; if (D.weapon === 'blade') answers.chop = 3; if (m.aim === 'mid' || !A.style.roman) answers.stamp = D.weapon === 'blade' ? 1.6 : 1.4; }
     const ans = fix ? fix[1] : this.pick(answers); return this.strike(A, name as keyof typeof ATTACKS, ans, t);
   }
   /** Nicht zweimal hintereinander dasselbe. */
@@ -160,7 +171,7 @@ if (name === 'throwSpear') { t = this.throwSpear(A, t, this.pick<'deflect' | 'st
   // ---------- Angriff und Antwort ----------
   strike(A: Side, name: keyof typeof ATTACKS, ans: Answer, t: number): { t: number; next?: Side } {
     const D = A.foe, m: Attack = ATTACKS[name], at = A.T, dt = D.T; this.note(A, name); this.note(D, ans); A.memory.push(name);
-    const slowF = 1 + 0.3 * A.tired + this.j(-0.12, 0.14), tw = t + m.wind * slowF, th = tw + m.hit * (1 + 0.15 * A.tired), len = A.F.length[A.weapon], cutLen = len * 0.68, body = ans === 'graze', onShield = D.shield && (ans === 'block' || ans === 'deflect' || ans === 'pilumBreaks' || ans === 'chop' || ans === 'stamp');
+    const slowF = 1 + 0.3 * A.tired + this.j(-0.12, 0.14), tw = t + m.wind * slowF, th = tw + m.hit * (1 + 0.15 * A.tired), len = A.F.length[A.weapon], cutLen = len * (A.weapon === 'blade' && A.F.bite || 0.68), body = ans === 'graze', onShield = D.shield && (ans === 'block' || ans === 'deflect' || ans === 'pilumBreaks' || ans === 'chop' || ans === 'stamp');
     const u = m.u + this.j(-0.14, 0.14), v = m.v + this.j(-0.08, 0.08), stick = ans === 'pilumBreaks' ? 0.10 : ans === 'chop' || ans === 'stamp' ? 0.05 : 0;
     this.marks.push([th, name]); // Erst die Antwort (davon hängt ab, wo die Spitze landet), dann der Stoß
     this.answer(D, m, ans, t, th); let foeAdv = ans === 'back' ? dt.get('adv', t) : dt.get('adv', th);
@@ -265,7 +276,7 @@ if (name === 'throwSpear') { t = this.throwSpear(A, t, this.pick<'deflect' | 'st
     this.on(r, () => { const F = A.F, w = F.spear.whole; this.w.sound('swing', 1.3); this.w.scene.attach(w); F.weapon = 'none'; const from = V(0, F.length.spear, 0).applyMatrix4(w.matrixWorld);
       const aim = D.F.pos.clone(), ahead = V(Math.sin(F.yaw), 0, Math.cos(F.yaw)); this.flights.push({ o: w, from, t0: r, t1: k, tip: F.length.spear, arc: 0.10 + dist * 0.025, to: res === 'kill' ? () => D.F.bodyPoint('spine3', wound) : res === 'dodge' ? () => aim.clone().setY(1.35).addScaledVector(ahead, -0.2) : () => D.F.shieldPoint(-0.15, res === 'stick' ? 0.32 : 0.2, 0),
         land: (dir) => { if (res === 'kill') { D.F.impale(w, 'spine3', 0.10, dir); this.w.sound('flesh', 1.2); return; }
-          if (res === 'stick') { w.position.addScaledVector(dir, 0.13); w.updateMatrixWorld(true); D.F.shield.attach(w); D.F.stuck.push({ o: w, kind: A.style.roman ? 'pilum' : 'spear' }); this.w.sound('wood', 1.3); this.w.chips(D.F.shieldPoint(-0.15, 0.32, 0), V(0, 0.4, 0), 9, 'wood'); const J = D.F.jolt; J.shieldZ.v -= 2.4; J.chest.v += 1.8; J.hip.v -= 1; return; }
+          if (res === 'stick') { w.position.addScaledVector(dir, 0.13); w.updateMatrixWorld(true); D.F.shield.attach(w); D.F.stuck.push({ o: w, kind: A.F.kind.lance }); this.w.sound('wood', 1.3); this.w.chips(D.F.shieldPoint(-0.15, 0.32, 0), V(0, 0.4, 0), 9, 'wood'); const J = D.F.jolt; J.shieldZ.v -= 2.4; J.chest.v += 1.8; J.hip.v -= 1; return; }
           const push = (v: THREE.Vector3, spin: THREE.Vector3) => this.w.props.push({ o: w, p: w.position, v, w: spin, flat: 'rod', half: 0.9, rest: false });
           if (res === 'deflect') { this.w.sound('metal', 1); this.w.sound('wood', 0.8); this.w.chips(D.F.shieldPoint(-0.15, 0.2, 0), V(0, 0.6, 0), 14, 'spark'); D.F.jolt.shieldZ.v -= 1.8; push(dir.clone().multiplyScalar(-0.8).add(V(this.jr(-1, 1), 2.6, 0)).add(V(Math.cos(A.F.yaw), 0, -Math.sin(A.F.yaw)).multiplyScalar(1.8)), V(this.jr(-6, 6), 3, this.jr(4, 8))); } else push(dir.clone().multiplyScalar(6.5), V(0.3, 0, 0.3)); } }); });
     this.kills = k;
@@ -337,34 +348,54 @@ if (name === 'throwSpear') { t = this.throwSpear(A, t, this.pick<'deflect' | 'st
   }
   free(o: THREE.Object3D) { this.w.scene.attach(o); }
   toss(F: Fighter, v: THREE.Vector3) { if (F.weapon !== 'stub' && F.weapon !== 'spear') return; const o = F.weapon === 'stub' ? F.spear.shaft : F.spear.whole; this.free(o); F.weapon = 'none'; this.w.props.push({ o, p: o.position, v: v.clone().applyAxisAngle(UP, F.yaw), w: V(2, 0.5, 2.5), flat: 'rod', half: 0.5, rest: false }); }
+  /** Geworfen: fliegt mit der Spitze voran zu `to`, dreht sich dabei `spins`-mal. */
+  launch(o: THREE.Object3D, tip: number, t0: number, t1: number, to: () => THREE.Vector3, land: (dir: THREE.Vector3) => void, spins = 0) { this.w.scene.attach(o); const from = V(0, tip, 0).applyMatrix4(o.matrixWorld); this.flights.push({ o, from, t0, t1, tip, arc: 0.05, to, land, spins }); this.w.sound('swing', 1.2); }
   /** Die Waffe fliegt im hohen Bogen davon. */
   fling(F: Fighter, v: THREE.Vector3, w: THREE.Vector3) { const o = F.blade; this.free(o); F.weapon = 'none'; this.w.props.push({ o, p: o.position, v: v.applyAxisAngle(UP, F.yaw), w, flat: 'rod', half: 0.3, rest: false }); }
   letGo(F: Fighter) { if (F.weapon === 'none') return; const o = F.weapon === 'blade' ? F.blade : F.weapon === 'stub' ? F.spear.shaft : F.spear.whole, half = F.weapon === 'blade' ? 0.2 : 0.9; this.free(o); F.weapon = 'none'; this.w.props.push({ o, p: o.position, v: V(-0.4, 0.2, 0.2).applyAxisAngle(UP, F.yaw), w: V(1, 1, 3), flat: 'rod', half, rest: false }); }
   dropShield(F: Fighter, v = V(0.5, 0.1, 0.15)) { if (!F.shieldHeld) return; this.free(F.shield); F.shieldHeld = false; this.w.sound('wood', 0.5); this.w.props.push({ o: F.shield, p: F.shield.position, v: v.applyAxisAngle(UP, F.yaw), w: V(0.6, 0.2, -0.8), flat: 'plate', half: 0.5, rest: false }); }
 
-  private walk: { F: Fighter; from: THREE.Vector3; to: THREE.Vector3; yaw0: number; way: number; yaw1: number; t0: number; dur: number } | null = null;
-  /** Der Sieger geht auf sein neues Feld. Gibt zurück, wann er dort steht. */
+  private walk: { F: Fighter; t0: number; legs: { from: THREE.Vector3; to: THREE.Vector3; t0: number; dur: number; yaw: number }[]; yaw0: number; yaw1: number; end: number } | null = null;
+  /** Der Sieger geht auf sein neues Feld, unterwegs hebt er vielleicht etwas auf. Gibt zurück, wann er dort steht. */
   march(to: THREE.Vector3, yaw: number, t: number) {
-    const F = this.choice.winner === 'roman' ? this.R : this.G, from = F.pos.clone(), d = to.clone().sub(from), L = d.length(), dur = 0.45 + L / 1.45; this.walk = { F, from, to: to.clone(), yaw0: F.yaw - F.tracks.get('turn', t), way: L > 0.3 ? Math.atan2(d.x, d.z) : yaw, yaw1: yaw, t0: t, dur }; return t + dur + 0.35;
+    const W = this.choice.winner === 'roman' ? this.a : this.b, F = W.F, from = F.pos.clone(), loot = this.prize(W), legs: NonNullable<typeof this.walk>['legs'] = []; let at = from, now = t; const leg = (p: THREE.Vector3, speed: number) => { const d = p.clone().sub(at), L = d.length(), dur = 0.30 + L / speed; legs.push({ from: at.clone(), to: p.clone(), t0: now, dur, yaw: L > 0.15 ? Math.atan2(d.x, d.z) : legs[legs.length - 1]?.yaw ?? F.yaw }); at = p.clone(); now += dur; };
+    if (loot) { const p = loot.prop.p.clone().setY(0), d = p.clone().sub(from), L = d.length(); if (L > 0.55) leg(from.clone().addScaledVector(d, (L - 0.45) / L), 2.4); this.stoop(W, now, loot); now += 0.75; } leg(to, 1.75);
+    this.walk = { F, t0: t, legs, yaw0: F.yaw - F.tracks.get('turn', t), yaw1: yaw, end: now }; return now + 0.3;
   }
-  walking(at: number) { const w = this.walk!, u = clampN((at - w.t0) / w.dur, 0, 1), s = (a: number, b: number) => { const k = clampN((at - w.t0 - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }, wrap = (x: number) => Math.atan2(Math.sin(x), Math.cos(x)), y = w.yaw0 + wrap(w.way - w.yaw0) * s(0, 0.4); return { at: w.from.clone().lerp(w.to, u * u * (3 - 2 * u)), yaw: y + wrap(w.yaw1 - y) * s(w.dur - 0.25, w.dur + 0.3) }; }
+  private walking(at: number) {
+    const w = this.walk!, ease = (x: number) => { const k = clampN(x, 0, 1); return k * k * (3 - 2 * k); }, wrap = (x: number) => Math.atan2(Math.sin(x), Math.cos(x)); let y = w.yaw0, p = w.legs[0].from; for (const l of w.legs) { if (at < l.t0) break; y += wrap(l.yaw - y) * ease((at - l.t0) / 0.32); p = l.from.clone().lerp(l.to, ease((at - l.t0) / l.dur)); } return { at: p, yaw: y + wrap(w.yaw1 - y) * ease((at - w.end + 0.25) / 0.5) };
+  }
+  /** Beute: was liegt da, das er brauchen kann? */
+  private prize(W: Side): { what: 'off' | 'wall' | 'lance'; prop: Prop } | null {
+    const L = W.foe, F = W.F, lies = (o: THREE.Object3D) => this.w.props.find((p) => p.o === o && Math.max(Math.abs(p.p.x), Math.abs(p.p.z)) < HALF - 0.3 && p.p.distanceTo(F.pos) < 4); if (F.poled || F.who === 'priest' || F.weapon === 'none') return null;
+    const B = lies(L.F.blade), S = lies(L.F.shield), P = lies(L.F.spear.whole), r = this.rnd(), bad = F.scars.length, pick = (what: 'off' | 'wall' | 'lance', prop: Prop) => { prop.keep = true; return { what, prop }; };
+    if (!F.shieldHeld && !F.off) { if (B && r < 0.6) return pick('off', B); if (S && r < 0.95) return pick('wall', S); return null; }
+    if (F.shieldHeld && bad >= 2 && S && L.F.scars.length < bad && r < 0.7) return pick('wall', S); if (F.shieldHeld && B && F.weapon === 'blade' && r < (W.style.roman ? 0.18 : 0.08)) return pick('off', B); if (F.shieldHeld && P && F.weapon === 'blade' && r < 0.26) return pick('lance', P); return null;
+  }
+  /** Bücken, greifen, aufrichten. */
+  private stoop(W: Side, t: number, x: { what: 'off' | 'wall' | 'lance'; prop: Prop }) {
+    const F = W.F, L = W.foe.F, T = W.T, k = t + 0.30, rest = { crouch: 0.04, lean: 0.05, nod: 0.05 }; this.note(W, x.what === 'off' ? 'nimmt das zweite schwert' : x.what === 'wall' ? 'nimmt den schild' : 'nimmt den speer'); T.cut(t); const low = { crouch: 0.44, lean: 0.72, nod: 0.30, stride: 0.62 };
+    if (x.what === 'lance') T.key(k, { ...low, hx: -0.20, hy: 0.22, hz: 0.52, dx: 0.5, dy: 0.1, dz: 0.6 }).key(t + 0.72, { ...rest, hx: -0.42, hy: 1.06, hz: 0.11, dx: -0.03, dy: 1, dz: 0.05, gripR: 1 }); else T.key(k, { ...low, sx: 0.18, sy: 0.24, sz: 0.52, gripL: 0.4, qx: -0.7, qy: 0.05, qz: 0.6, ...(x.what === 'off' ? { syaw: 0.2 } : { spitch: 1.2 }) }).key(t + 0.72, { ...rest, ...(x.what === 'off' ? { sx: 0.33, sy: 0.86, sz: 0.14, qx: -0.10, qy: -0.35, qz: 0.9, lx: 0.4, ly: -0.5, lz: -1 } : { ...this.guard({ ...W, shield: true, off: false }), ...rest, sy: 0.92, sz: 0.34 }), gripL: 1 });
+    if (x.what !== 'lance') this.on(t + 0.05, () => { if (F.shieldHeld) this.dropShield(F, V(0.8, 0.5, -0.2)); }); this.sorted = false;
+    this.on(k + 0.02, () => { const p = this.w.props, i = p.indexOf(x.prop); if (i >= 0) p.splice(i, 1); const o = x.prop.o; if (x.what === 'off') { o.removeFromParent(); F.takeOff(L.kind.blade); W.off = true; } else if (x.what === 'wall') { const scars = L.scars; o.removeFromParent(); F.takeWall(L.kind.wall, scars); W.shield = true; } else { o.removeFromParent(); F.takeSpear(L.kind.lance); W.weapon = 'spear'; } this.w.sound('drop', 0.4); });
+  }
   /** Wo die beiden zum Zeitpunkt `at` stehen; die Wege sind geplant, also geht das auch für gleich. */
   where(at: number): [THREE.Vector3, THREE.Vector3] { const go = (F: Fighter, s: number) => (this.walk?.F === F && at >= this.walk.t0 ? this.walking(at).at : this.spot(F, s, at)); return [go(this.R, 1), go(this.G, -1)]; }
   /** Narben im Schild des Siegers. */
   get keepsakes() { return (this.choice.winner === 'roman' ? this.R : this.G).scars; }
-  get spoils(): Arms { const F = this.choice.winner === 'roman' ? this.R : this.G; return { weapon: F.weapon === 'spear' ? 'spear' : 'blade', shield: F.shieldHeld }; }
+  get spoils(): Arms { return (this.choice.winner === 'roman' ? this.R : this.G).holding; }
   spot(F: Fighter, s: number, at: number) { const a = this.facing(at), d = V(Math.sin(a), 0, Math.cos(a)); return this.center.clone().addScaledVector(d, s * F.tracks.get('adv', at)).add(V(d.z, 0, -d.x).multiplyScalar(s * F.tracks.get('lat', at))); }
 
   facing(t: number) { return this.axis + this.spin.get('turn', t); }
   /** Zeitfaktor (kurze Zeitlupe bei Bruch und Treffer). */
   pace(t: number) { let k = 1; for (const [a, b, s] of this.slow) if (t > a - 0.05 && t < b) k = Math.min(k, s); return k; }
   update(t: number, dt: number) {
-    if (!this.sorted) { this.events.sort((a, b) => a.t - b.t); this.sorted = true; } while (this.done < this.events.length && this.events[this.done].t <= t) this.events[this.done++].f();
+    if (!this.sorted) { this.events = [...this.events.slice(0, this.done), ...this.events.slice(this.done).sort((a, b) => a.t - b.t)]; this.sorted = true; } while (this.done < this.events.length && this.events[this.done].t <= t) this.events[this.done++].f();
     const { R, G } = this, place = (F: Fighter, E: Fighter, s: number): Place => (at) => { if (this.walk?.F === F && at >= this.walk.t0) return this.walking(at); const p = this.spot(F, s, at), q = this.spot(E, -s, at); return { at: p, yaw: Math.atan2(q.x - p.x, q.z - p.z) }; };
     const eyeR = R.bodyPoint('head', V(0, 1.66, 0)), eyeG = G.bodyPoint('head', V(0, 1.66, 0)); this.keepApart(dt);
     const see = (F: Fighter, foe: THREE.Vector3, dead: boolean) => { const e = dead ? foe.clone().setY(0.5) : foe, w = this.walk; if (w?.F === F) e.lerp(F.pos.clone().add(V(Math.sin(F.yaw) * 5, 1.62, Math.cos(F.yaw) * 5)), clampN((t - w.t0) / 0.5, 0, 1)); return e; };
     const s1 = R.update(t, dt, place(R, G, 1), see(R, eyeG, !!G.dead)), s2 = G.update(t, dt, place(G, R, -1), see(G, eyeR, !!R.dead)); if (s1 || s2) this.w.sound('step', 0.5 + Math.random() * 0.3);
-    for (let i = this.flights.length - 1; i >= 0; i--) { const f = this.flights[i], u = clampN((t - f.t0) / (f.t1 - f.t0), 0, 1), to = f.to(), p = f.from.clone().lerp(to, u); p.y += 4 * f.arc * u * (1 - u); const dir = to.clone().sub(f.from); dir.y += 4 * f.arc * (1 - 2 * u); dir.normalize(); f.o.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(UP, dir), u < 1 ? Math.min(1, u * 4) : 1); f.o.position.copy(p).addScaledVector(V(0, 1, 0).applyQuaternion(f.o.quaternion), -f.tip); f.o.updateMatrixWorld(true); if (u >= 1) { this.flights.splice(i, 1); f.land(dir); } }
+    for (let i = this.flights.length - 1; i >= 0; i--) { const f = this.flights[i], u = clampN((t - f.t0) / (f.t1 - f.t0), 0, 1), to = f.to(), p = f.from.clone().lerp(to, u); p.y += 4 * f.arc * u * (1 - u); const dir = to.clone().sub(f.from); dir.y += 4 * f.arc * (1 - 2 * u); dir.normalize(); f.o.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(UP, dir), u < 1 ? Math.min(1, u * 4) : 1); if (f.spins && u < 1) f.o.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), (1 - u) * f.spins * Math.PI * 2)); f.o.position.copy(p).addScaledVector(V(0, 1, 0).applyQuaternion(f.o.quaternion), -f.tip); f.o.updateMatrixWorld(true); if (u >= 1) { this.flights.splice(i, 1); f.land(dir); } }
     R.blood.step(dt); G.blood.step(dt);
   }
   /** Schilde schieben sich nicht ineinander: beide geben nach. */

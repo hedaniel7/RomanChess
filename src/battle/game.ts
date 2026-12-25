@@ -80,7 +80,7 @@ async function start() {
   function clash(d: NonNullable<typeof duel>, dt: number, now: number) {
     const { fight, move, R, G } = d; d.t = th.step(fight, d.t, dt); const [r, g] = fight.where(d.t), mid = r.clone().add(g).multiplyScalar(0.5); gaze.lerp(mid, 1 - Math.exp(-dt * 3)); if (cam.on) cam.update(fight, d.t, dt, now);
     if (!d.leave && d.t > fight.length - 0.35) { d.leave = d.t; d.there = fight.march(field.goal(move.from, move.to), field.soldier(move.from)!.home, d.t); }
-    if (d.leave) { const k = Math.min(1, (d.t - d.leave) / 1.1); (d.winner === 'roman' ? G : R).fade(1 - k); for (const x of th.world.props) { x.rest = true; x.p.y -= dt * 0.12; } } // der Tote und seine Waffen verschwinden, das Blut bleibt
+    if (d.leave) { const k = Math.min(1, (d.t - d.leave) / 1.1); (d.winner === 'roman' ? G : R).fade(1 - k); for (const x of th.world.props) if (!x.keep) { x.rest = true; x.p.y -= dt * 0.12; } } // der Tote und seine Waffen verschwinden, das Blut bleibt
     const w = d.winner === 'roman' ? r : g, back = field.makeRoom(d.leave ? [[w, w, 0.75]] : [0, 0.35, 0.7].map((s) => { const [a, b] = fight.where(d.t + s); return [a, b, 1.3]; }), dt, [move.from, move.captured!]);
     field.duelists([r, g], [!R.dead, !G.dead]); if (d.near) field.show((at, sq) => { if (sq === move.from || sq === move.captured) return false; const hide = blocks(at, camera.position, cam.aim, d.hidden.has(sq)); if (hide) d.hidden.add(sq); else d.hidden.delete(sq); return !hide; });
     if (d.skip || (d.leave && d.t > d.there + (back ? 0 : 0.6))) d.done();

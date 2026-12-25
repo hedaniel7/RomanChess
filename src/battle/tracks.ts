@@ -1,5 +1,5 @@
 // Bewegungsspuren: pro Kanal Stützwerte über der Zeit, dazwischen weiche Kurven, die an Extremwerten zur Ruhe kommen.
-export const CHANNELS = ['adv', 'lat', 'turn', 'crouch', 'lean', 'side', 'twist', 'hips', 'stride', 'width', 'hx', 'hy', 'hz', 'dx', 'dy', 'dz', 'ex', 'ey', 'ez', 'over', 'lock', 'u', 'v', 'depth', 'sx', 'sy', 'sz', 'spitch', 'syaw', 'sroll', 'lx', 'ly', 'lz', 'nod', 'tilt', 'gripR', 'gripL', 'fall', 'fallT', 'cut', 'kick', 'kx', 'ky', 'kz', 'rise'] as const;
+export const CHANNELS = ['adv', 'lat', 'turn', 'crouch', 'lean', 'side', 'twist', 'hips', 'stride', 'width', 'hx', 'hy', 'hz', 'dx', 'dy', 'dz', 'ex', 'ey', 'ez', 'over', 'lock', 'u', 'v', 'depth', 'sx', 'sy', 'sz', 'spitch', 'syaw', 'sroll', 'lx', 'ly', 'lz', 'nod', 'tilt', 'gripR', 'gripL', 'fall', 'fallT', 'cut', 'kick', 'kx', 'ky', 'kz', 'rise', 'qx', 'qy', 'qz', 'lockL'] as const;
 export type Channel = (typeof CHANNELS)[number];
 export type Values = Record<Channel, number>;
 interface Key { t: number; v: number; snap?: boolean }

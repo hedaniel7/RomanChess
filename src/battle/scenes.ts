@@ -35,7 +35,7 @@ export class Stagehand {
   extra(who: 'horseman' | 'rider', at: THREE.Vector3, yaw: number): Actor { const a = new Actor(this.th.fighter(who, this.count(who)), this.world, at, yaw, { weapon: 'blade', shield: false }); a.F.blade.visible = false; this.field.actors.add(a); this.made.push({ a, stands: null }); return a; }
   private count(who: string) { return this.made.filter((m) => m.a.F.who === who).length; }
   /** Wer überlebt hat, steht wieder als Soldat da, mit Blut und Pfeilen im Schild. */
-  back(a: Actor) { const m = this.made.find((x) => x.a === a)!; const s = m.stands!; s.group.position.copy(a.at).setY(0); s.heading = a.heading; if (!s.role.pole && s.who !== 'priest') { s.scars = a.F.scars; s.arm({ weapon: a.weapon, shield: a.shield }); } s.blood.take(a.F.blood); s.group.visible = true; this.end(a); }
+  back(a: Actor) { const m = this.made.find((x) => x.a === a)!; const s = m.stands!; s.group.position.copy(a.at).setY(0); s.heading = a.heading; if (s.loots) { s.arm({ ...a.F.holding, weapon: a.weapon, shield: a.shield }); s.scars = a.F.scars; } s.blood.take(a.F.blood); s.group.visible = true; this.end(a); }
   private end(a: Actor) { a.F.root.visible = false; a.F.blade.visible = true; this.field.actors.delete(a); this.made = this.made.filter((x) => x.a !== a); }
   /** Tote und liegen gebliebene Dinge verschwinden, das Blut bleibt. */
   async fade(...l: Actor[]) { const { props } = this.world, mine = props.slice(this.props0); for (let k = 1; k > 0; k -= 0.1) { for (const a of l) a.F.fade(k); for (const p of mine) { p.rest = true; p.p.y -= 0.012; } await this.wait(0.03); } this.clear(mine); for (const a of l) this.end(a); }

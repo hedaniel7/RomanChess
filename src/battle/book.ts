@@ -53,3 +53,8 @@ export const BEATS = {
 export type BeatName = keyof typeof BEATS;
 /** Was aus einem Hieb flüssig weitergeht: nach rechts kommt links, nach oben kommt tief. */
 export const AFTER: Record<BeatName, Partial<Record<BeatName, number>>> = { oben: { tief: 2, links: 1.5, stich: 1 }, rechts: { links: 3, stich: 1, oben: 0.7 }, links: { rechts: 2.4, oben: 1.6, tief: 1 }, tief: { oben: 2.4, links: 1 }, stich: { rechts: 1.4, oben: 1.4, links: 1 } };
+
+/** Dieselbe Bewegung mit der linken Hand. Die linke Klinge läuft über die Schildkanäle, ihre Richtung über q. */
+export function left(p: Pose): Pose { const o: Pose = {}; if (p.hx !== undefined) o.sx = -p.hx; if (p.hy !== undefined) o.sy = p.hy; if (p.hz !== undefined) o.sz = p.hz; if (p.dx !== undefined) o.qx = -p.dx; if (p.dy !== undefined) o.qy = p.dy; if (p.dz !== undefined) o.qz = p.dz; if (p.ex !== undefined) o.lx = -p.ex; if (p.ey !== undefined) o.ly = p.ey; if (p.ez !== undefined) o.lz = p.ez; return o; }
+/** Linke Klinge in Bereitschaft: vorn und etwas tiefer, sie fängt ab. */
+export const OFF_GUARD: Pose = { sx: 0.30, sy: 1.14, sz: 0.38, qx: -0.28, qy: 0.42, qz: 0.86, lx: 0.8, ly: -0.6, lz: -0.5, lockL: 0 };

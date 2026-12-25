@@ -6,6 +6,7 @@ import { PLAYS, type Arms, type Side } from './cast.ts';
 import type { Actor } from './actor.ts';
 import { Rider } from './mount.ts';
 import { Stagehand, type Cast } from './scenes.ts';
+import { paint } from './signs.ts';
 import { Soldier, type Body } from './soldier.ts';
 import { Tower } from './tower.ts';
 import type { Prop } from './fighter.ts';
@@ -39,7 +40,7 @@ export class Field {
   private fresh(piece: Piece): Figure {
     const f = this.spare.get(piece)?.pop(); if (f) return f;
     const side = sideOf(piece), play = PLAYS[piece], seed = (this.made++ * 7.31) % 10, body: Body = play === 'tower' ? new Tower(this.th.towers![side], side, this.th.models, seed) : piece.toLowerCase() === 'n' ? new Rider(this.th.models, play, this.th.horses![side], seed) : new Soldier(this.th.models, play, seed);
-    this.group.add(body.group); if (play !== 'tower') { const m = new THREE.Mesh(discShape, discMat[side]); m.position.y = 0.008; m.renderOrder = 1; body.group.add(m); } const badge = new THREE.Mesh(badgeShape, badgeOf(piece)); badge.position.y = body.tall + 0.25; badge.renderOrder = 5; body.group.add(badge); return { piece, body, badge };
+    this.group.add(body.group); if (play !== 'tower') { const m = new THREE.Mesh(discShape, discMat[side]); m.position.y = 0.008; m.renderOrder = 1; body.group.add(m); } const badge = new THREE.Mesh(badgeShape, badgeOf(piece)); badge.position.y = 0.9; badge.renderOrder = 5; body.group.add(badge); return { piece, body, badge };
   }
   private retire(f: Figure) { f.body.group.visible = false; const l = this.spare.get(f.piece); if (l) l.push(f); else this.spare.set(f.piece, [f]); }
   /** Männer stehen nicht auf den Millimeter genau. */
@@ -83,7 +84,7 @@ const out = [make(s.weapon, d.clone().multiplyScalar(0.2).addScaledVector(side, 
   /** Wohin genau die Figur von `from` auf dem Feld `to` gehört. */
   goal(from: number, to: number) { return this.spot(this.at.get(from)!, to); }
   /** Zug, den der große Kampf schon erledigt hat: Verlierer weg, Sieger auf sein Feld. */
-  settle(move: Move, arms: Arms, scars?: Scar[]) { const f = this.at.get(move.from)!, foe = this.at.get(move.captured!)!; this.at.delete(move.from); this.at.delete(move.captured!); this.retire(foe); f.body.stand(this.spot(f, move.to)); if (f.body instanceof Soldier && f.piece.toLowerCase() === 'p') { f.body.arm(arms); if (scars) f.body.scars = scars; } this.at.set(move.to, f); }
+  settle(move: Move, arms: Arms, scars?: Scar[]) { const f = this.at.get(move.from)!, foe = this.at.get(move.captured!)!; this.at.delete(move.from); this.at.delete(move.captured!); this.retire(foe); f.body.stand(this.spot(f, move.to)); if (f.body instanceof Soldier && f.body.loots) { f.body.arm(arms); if (scars) f.body.scars = scars; } this.at.set(move.to, f); }
 
   /** Für ein neues Spiel: alle vom Brett, damit jeder frisch und sauber antritt. */
   clear() { for (const f of this.at.values()) this.retire(f); this.at.clear(); }
@@ -140,13 +141,12 @@ const out = [make(s.weapon, d.clone().multiplyScalar(0.2).addScaledVector(side, 
 type Lane = [THREE.Vector3, THREE.Vector3, number];
 const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), flat = (g: THREE.BufferGeometry) => g.rotateX(-Math.PI / 2);
 const markMat = new THREE.MeshBasicMaterial({ color: '#ffcf5a', transparent: true, opacity: 0.85, depthWrite: false, fog: false, toneMapped: false });
-const discMat = { roman: new THREE.MeshStandardMaterial({ color: '#8c1712', transparent: true, depthWrite: false, roughness: 0.9 }), german: new THREE.MeshStandardMaterial({ color: '#2b2118', transparent: true, depthWrite: false, roughness: 0.9 }) }, discShape = flat(new THREE.CircleGeometry(0.62, 40));
+const discMat = { roman: new THREE.MeshStandardMaterial({ color: '#8c1712', transparent: true, depthWrite: false, roughness: 0.9 }), german: new THREE.MeshStandardMaterial({ color: '#16293d', transparent: true, depthWrite: false, roughness: 0.9 }) }, discShape = flat(new THREE.CircleGeometry(0.62, 40));
 const dotShape = flat(new THREE.CircleGeometry(0.24, 28)), ringShape = flat(new THREE.RingGeometry(0.66, 0.78, 40));
 const frameShape = (() => { const o = SQ / 2 - 0.03, i = o - 0.11, s = new THREE.Shape([[-o, -o], [o, -o], [o, o], [-o, o]].map(([x, y]) => new THREE.Vector2(x, y))); s.holes.push(new THREE.Path([[-i, -i], [-i, i], [i, i], [i, -i]].map(([x, y]) => new THREE.Vector2(x, y)))); return flat(new THREE.ShapeGeometry(s)); })();
-// Von oben sehen sich Menschen ähnlich: dort schwebt über jedem das vertraute Schachzeichen
-const GLYPH: Record<string, string> = { p: '\u265F', n: '\u265E', b: '\u265D', r: '\u265C', q: '\u265B', k: '\u265A' }, badges = new Map<Piece, THREE.MeshBasicMaterial>(), badgeShape = flat(new THREE.CircleGeometry(0.42, 40));
+// Von oben sehen sich Menschen ähnlich: dort schwebt über jedem sein Schachzeichen
+const badges = new Map<Piece, THREE.MeshBasicMaterial>(), badgeShape = flat(new THREE.CircleGeometry(0.46, 48));
 function badgeOf(piece: Piece) {
-  let m = badges.get(piece); if (m) return m; const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d')!, rome = colorOf(piece) === 'w'; g.fillStyle = rome ? '#8c1712' : '#27323f'; g.fillRect(0, 0, 160, 160); g.strokeStyle = rome ? '#e9c36a' : '#c9b48a'; g.lineWidth = 7; g.beginPath(); g.arc(80, 80, 74, 0, 7); g.stroke();
-  g.fillStyle = '#f6ead0'; g.font = '112px "Apple Symbols", "Segoe UI Symbol", "Noto Sans Symbols2", "DejaVu Sans", serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; const s = GLYPH[piece.toLowerCase()] + '\uFE0E', b = g.measureText(s); g.fillText(s, 80, 80 + (b.actualBoundingBoxAscent - b.actualBoundingBoxDescent) / 2);
+  let m = badges.get(piece); if (m) return m; const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d')!, rome = colorOf(piece) === 'w', ground = rome ? '#a3201a' : '#1f3b57'; g.fillStyle = ground; g.fillRect(0, 0, S, S); g.strokeStyle = 'rgba(255,255,255,.88)'; g.lineWidth = 7; g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 5, 0, 7); g.stroke(); paint(g, piece, S, ground, '#ffffff');
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; m = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false, opacity: 0, visible: false }); badges.set(piece, m); return m;
 }

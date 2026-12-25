@@ -3,11 +3,13 @@ import type { SoundName } from './fight.ts';
 let ctx: AudioContext | null = null, noise: AudioBuffer, out: GainNode;
 function hiss(at: number, len: number, type: BiquadFilterType, from: number, to: number, gain: number, q = 0.8) { const s = ctx!.createBufferSource(), f = ctx!.createBiquadFilter(), g = ctx!.createGain(), t = ctx!.currentTime + at; s.buffer = noise; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0008, t + len); s.connect(f).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + len + 0.05); }
 function tone(at: number, from: number, to: number, len: number, gain: number, type: OscillatorType = 'sine') { const o = ctx!.createOscillator(), g = ctx!.createGain(), t = ctx!.currentTime + at; o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0008, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len + 0.05); }
+/** Geparkt auf Daniels Wunsch (26.12.2026): Schritte und Eisen klingen noch nicht gut. Zum Zurückholen hier streichen. */
+const PARKED = new Set<SoundName>(['step', 'metal']);
 export const sound = {
   on: true,
   wake() { if (!ctx) { ctx = new AudioContext(); out = ctx.createGain(); const c = ctx.createDynamicsCompressor(); out.connect(c).connect(ctx.destination); noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const w = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); w.buffer = noise; w.loop = true; f.type = 'lowpass'; f.frequency.value = 260; g.gain.value = 0.035; w.connect(f).connect(g).connect(out); w.start(); } void ctx.resume(); },
   play(n: SoundName, p = 1) {
-    if (!ctx || !this.on) return; const r = () => 0.9 + Math.random() * 0.2; out.gain.value = 0.9;
+    if (!ctx || !this.on || PARKED.has(n)) return; const r = () => 0.9 + Math.random() * 0.2; out.gain.value = 0.9;
     if (n === 'wood') { tone(0, 190 * r(), 70, 0.16, 0.7 * p); hiss(0, 0.09, 'bandpass', 1400 * r(), 500, 0.8 * p, 1.2); tone(0, 420 * r(), 180, 0.06, 0.25 * p, 'triangle'); }
     if (n === 'metal') { for (const [f, g] of [[1870, 0.16], [2960, 0.12], [4410, 0.09], [6230, 0.05]]) tone(0, f * r(), f * 0.985, 0.35 + Math.random() * 0.3, g * p, 'triangle'); hiss(0, 0.05, 'highpass', 5200, 3000, 0.5 * p); tone(0, 150, 60, 0.12, 0.4 * p); }
     if (n === 'crack') { hiss(0, 0.05, 'highpass', 3800, 1800, 1.0 * p); hiss(0.03, 0.14, 'bandpass', 1900, 420, 0.8 * p, 1); for (let i = 0; i < 6; i++) hiss(0.02 + i * 0.022 * r(), 0.025, 'bandpass', 2600 * r(), 1500, 0.4 * p, 3); tone(0, 240, 60, 0.14, 0.6 * p); }
