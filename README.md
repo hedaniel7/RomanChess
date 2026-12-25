@@ -31,6 +31,12 @@ npm test
 
 `npm run build` prüft die Typen und legt die fertige Seite in `dist/`. `--base=./` macht alle Pfade relativ, so läuft sie auch unter `/RomanChess/` auf GitHub Pages.
 
+## Probe: ein echter Kampf (Branch `battle-test`)
+
+`npm run dev`, dann `/battle.html` öffnen. Ein römischer und ein germanischer Bauer kämpfen auf dem Brett, jeder Lauf ist anders gemischt. `npm run build:battle` legt die Seite nach `dist-battle/`. Neue Männer baut `tools/men/build.sh` aus Meshy-Modell und Zeichnung.
+
+Figuren erstellt mit [Meshy](https://www.meshy.ai), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), bearbeitet. Fallbewegungen aus [Mesh2Motion](https://github.com/scottpetrovic/mesh2motion-app), CC0.
+
 ## Dateien, Zentrum zuerst
 
 ```text

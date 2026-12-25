@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc && vite build --base=./",
+    "build:battle": "tsc && vite build --config vite.battle.mjs",
     "test": "node --test src/*.test.ts"
   },
   "devDependencies": {

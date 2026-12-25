@@ -1,2 +1,4 @@
 node_modules/
 dist/
+dist-battle/
+__pycache__/

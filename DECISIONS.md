@@ -114,6 +114,14 @@ Qualität habe ich nicht selbst getestet. Typische Schwächen von KI-Figuren (ä
 
 **Nebenbefund:** Stockfish steht unter GPL, und ob GPL-Software in den App Store darf, ist umstritten. Für den Computergegner lieber eine eigene kleine Engine (Alpha-Beta) oder eine freizügig lizenzierte. chess.js ist BSD-2 (ä).
 
+## Nachtrag 2026-12-25, abends: der erste echte Kampf
+
+- **Arbeitsteilung:** Meshy liefert nur den Körper (Meshy 6 Lite, kostenlos). Farbe, Skelett, Waffen, Bewegung, Blut und Bühne entstehen in Code. Damit braucht es weder Meshy Pro noch Meshys Rig.
+- **Farbe** kommt aus Daniels Zeichnungen: vorn, Seite und hinten werden passgenau auf das Modell gezogen und eingebacken. Fast die Hälfte der Meshy-Flächen lag unsichtbar im Inneren und ist entfernt.
+- **Bewegung:** keine fertigen Kampfclips. Sie treffen nichts, und Schild und Speer passen nicht dazu. Stattdessen Zielwerte über der Zeit; Arme und Beine rechnen sich selbst, die Füße planen ihre Schritte voraus, die Waffenspitze wird auf den Treffpunkt gezogen. Nur das Fallen kommt aus der CC0-Sammlung Mesh2Motion.
+- **Last:** rund 320.000 Dreiecke und 135 Zeichenaufrufe pro Bild, 0,3 ms Rechenzeit ohne Zeichnen (gemessen im Prüf-Browser, nicht auf dem iPad).
+- **Lizenz:** Modelle aus dem kostenlosen Meshy-Plan stehen unter CC BY 4.0. Meshy muss genannt werden, auch wenn das Spiel einmal verkauft wird. Die Zeile steht auf der Kampfseite. ([Meshy-Hilfe](https://help.meshy.ai/en/articles/9992001-can-i-use-my-generated-assets-for-commercial-projects))
+
 ## Quellen
 
 1. Engine: [Babylon.js 9.0](https://blogs.windows.com/windowsdeveloper/2026/03/26/announcing-babylon-js-9-0) · [PlayCanvas ohne Editor](https://developer.playcanvas.com/user-manual/engine/standalone/) · [Unity Personal](https://unity.com/products/unity-personal) · [Unity Splash-Screen 2024](https://wccftech.com/unity-to-cap-runtime-fee-to-4-of-revenue-over-1m-users-will-self-report-figures/) · [Godot iOS-Export per Action](https://awesome.ecosyste.ms/projects/github.com%2Fdulvui%2Fgodot4-ios-export) · [Godot-Web auf iOS: Kontextverlust](https://forum.godotengine.org/t/webgl-context-loss-and-app-crash-in-godot-4-3-exported-web-on-ios-browsers/81024)

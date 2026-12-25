@@ -17,25 +17,27 @@ _Captured 2026-10-10 from Daniel's voice note. An earlier attempt was an empty G
 - The "pawn = whole legion" idea stays in the background only, maybe as a later skin or mode.
 - Target devices: iPhone and iPad first (Daniel has an iPhone 14), later everything. Daniel has no Mac, only Ubuntu 22.04, so browser first; App Store later via a cloud Mac build.
 
-## Start here next time (status 2026-12-25)
+## Start here next time (status 2026-12-25, evening)
 
-**Where we are.** All 12 standard pieces are designed (`vision/`). A test showed that a drawing can become a soldier who moves: Meshy 7.5 turned one front picture of the Roman pawn into a 3D model, and it ran cleanly after being reduced to 10K triangles (`vision/meshy/roman-pawn-run-test.jpg`).
+**Where we are.** The first real fight exists. Roman pawn against Germanic pawn, both men made by Meshy from Daniel's drawings, everything else in code: spears, the pilum sticks in the shield, bends and breaks, the sword comes out, the spear is cut through, the knife, the kill, blood that stays on the slabs. Every run is mixed differently (openings, scratches, winner, way of falling). Open the page "Roman Chess: ein Kampf", or run `npm run dev` and open `/battle.html`.
 
-**What the test showed**
+**Decide this first:** does the fight convince Daniel on his iPad? Two questions: does it feel like a real fight, and what does the counter in the top left corner say after a few minutes (pictures per second, sharpness)?
 
-- Good: face, hands, feet and the back came out well from a single picture. The skirt follows the legs.
-- To fix: the metal shoulder plates stretch like rubber when the arm swings back. Plan: separate, stiff plates. The two men fighting get a more detailed model than the rest.
-- To fix: he runs like a jogger. A legionary in armour with a big shield moves lower and heavier.
-- Not tested yet: a sword strike, colour on the model, and how it runs on the iPad.
+**Known weak spots**
+
+- When a Roman raises his arm far above the shoulder, the shoulder plates crumple. The fight avoids that pose.
+- Hands and faces do not move by themselves: no open mouth, no blinking.
+- The German has no fur cloak yet, and all men of one side share one face.
+- Forest and meadow are simple.
+- The fights are not connected to the chess rules yet.
 
 **Next steps, in this order**
 
-1. Free, in Meshy: open the simple copy of the Roman under Assets, tap Rig if needed, choose "Triple Combo Attack" and look at the shoulders.
-2. Open "Roman Chess battle test" on the iPad for ten minutes. Does it stutter, get hot or go black? This decides whether three.js stays (see `DECISIONS.md`).
-3. If both are fine: buy one month of Meshy Pro (about $20) when there is an hour to make the figures in one go. Not earlier, because the month starts right away.
-4. Make both pawns with multi-view. The pictures are ready in `vision/meshy/`: front, right side and back for each.
-5. Claude builds weapons, shields and towers in code, then one full fight: spears, a spear breaks, sword, blood that stays.
-6. Only if that fight convinces Daniel on the iPad: the other pieces, then the choose-your-army menu.
+1. Collect Daniel's notes on the fight and fix those.
+2. Only then: connect the fight to a real pawn capture in the game, with a way to skip it.
+3. Then the next piece. Each new man needs one Meshy model (front picture is enough, `Meshy 6 Lite`, FBX or GLB); `tools/men/build.sh` turns it into a painted, movable soldier.
+
+**How it is built.** `src/battle/`: `fight.ts` holds the scenes as plain data and is the place to add new moves, `fighter.ts` turns them into a posture with footwork, `man.ts` moves the bones, `gear.ts` builds weapons and shields, `blood.ts`, `stage.ts`, `ranks.ts`. `tools/men/` makes the soldiers from Meshy model plus drawing.
 
 ## Update 2026-12-25 (Daniel): real battle
 
