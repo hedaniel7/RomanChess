@@ -26,7 +26,7 @@
   #again { background: var(--red); border-color: rgba(255, 220, 190, .35); }
   .seg { display: flex; } .seg button { border-radius: 0; margin-left: -1px; padding: 0 13px; } .seg button:first-child { border-radius: 3px 0 0 3px; margin: 0; } .seg button:last-child { border-radius: 0 3px 3px 0; } [aria-pressed="true"] { background: rgba(242, 237, 226, .88); color: #20211f; }
   #fps { font-variant-numeric: tabular-nums; }
-  body[data-mode="board"] #skip, body[data-mode="fight"] :is(#play, #panel, #status) { display: none; }
+  body:not([data-duel]) #skip, body[data-duel] :is(#play, #panel), body[data-mode="fight"] #status { display: none; }
   /* Handy quer: Knöpfe nach rechts, sonst verdecken sie die eigene Grundreihe */
   @media (orientation: landscape) and (max-height: 520px) {
     #ui { left: auto; top: 0; padding: 12px max(12px, env(safe-area-inset-right)) 12px 12px; align-content: center; justify-items: end; } #play { flex-direction: column; } #panel { width: 400px; position: fixed; right: calc(max(12px, env(safe-area-inset-right)) + 124px); top: 50%; transform: translateY(-50%); }
@@ -42,6 +42,7 @@
   <div id="panel" hidden>
     <p>Kämpfe zwischen Bauern</p>
     <div class="seg" role="group" aria-label="Länge der Kämpfe"><button data-len="off">Aus</button><button data-len="short">Kurz</button><button data-len="middle">Mittel</button><button data-len="long">Lang</button></div>
+    <div class="seg" role="group" aria-label="Kamera bei Kämpfen"><button data-cam="field">Ganzes Feld</button><button data-cam="near">Nah heran</button></div>
     <div class="row"><button id="new">Neues Spiel</button><button id="mute">Ton aus</button></div>
     <p id="moves"></p>
     <p>Figuren erstellt mit <a href="https://www.meshy.ai">Meshy</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, bearbeitet. <span id="fps"></span></p>

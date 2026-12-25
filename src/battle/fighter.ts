@@ -42,6 +42,8 @@ export class Fighter {
     this.shield.scale.setScalar(1); this.blade.scale.setScalar(1);
     this.feet = [0, 1].map(() => ({ at: V(), yaw: 0, from: V(), to: V(), yaw0: 0, yaw1: 0, t: 1, dur: 0.3, air: false })) as [Foot, Foot]; this.vel.set(0, 0, 0); this.started = false;
   }
+  /** Mit weniger als der vollen Ausrüstung antreten. */
+  equip(weapon: 'spear' | 'blade', shield: boolean) { if (weapon === 'blade') { this.spear.whole.removeFromParent(); this.weapon = 'blade'; this.reach = this.length.blade; } if (!shield) { this.shield.removeFromParent(); this.shieldHeld = false; } }
   private onGround = [true, true]; private started = false; private place: Place = () => ({ at: V(), yaw: 0 });
   fade(k: number) { this.gone = k; this.blood.fade.value = k; this.root.visible = k > 0.01; }
   get visible() { return this.gone; }

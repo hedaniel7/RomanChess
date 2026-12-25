@@ -30,7 +30,7 @@ async function start() {
     const loser = fight.choice.winner === 'roman' ? G : R, gone = 1 - Math.min(1, Math.max(0, (t - fight.length - 3.2) / 1.6)); if (gone < 1) loser.fade(gone);
   }
   function size() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = FightCam.fov(camera.aspect); camera.updateProjectionMatrix(); }
-  addEventListener('resize', size); size();
+  let fresh = false; addEventListener('resize', () => { if (still) size(); else fresh = true; }); size();
 
   if (still) {
     renderer.setPixelRatio(devicePixelRatio);
@@ -51,10 +51,10 @@ async function start() {
   $('mute').onclick = () => { sound.wake(); sound.on = !sound.on; $('mute').textContent = sound.on ? 'Ton aus' : 'Ton an'; }; addEventListener('pointerdown', () => sound.wake(), { once: true });
   let before = performance.now(); document.addEventListener('visibilitychange', () => { before = performance.now(); });
   renderer.setAnimationLoop((now) => {
-    const dt = Math.min(0.05, (now - before) / 1000); before = now; if (document.hidden) return; advance(dt); cam.update(fight, t, dt, now);
+    const dt = Math.min(0.05, (now - before) / 1000); before = now; if (document.hidden) return; th.govern(dt, 60, size); if (fresh) { fresh = false; size(); } advance(dt); cam.update(fight, t, dt, now);
     stage.focus(V(cam.aim.x, 0, cam.aim.z), 4.2); stage.seen(camera.position.distanceTo(cam.aim), 0); stage.tick(now / 1000); ranks.tick(now / 1000, dt, mid()); ranks.clear(camera.position, cam.aim); renderer.render(scene, camera);
     if (t > fight.length + 5.2) begin();
-    th.govern(dt, 60, size); if (th.rate) $('fps').textContent = `${Math.round(th.rate)} Bilder/s · Schärfe ${th.ratio.toFixed(1)}`;
+    if (th.rate) $('fps').textContent = `${Math.round(th.rate)} Bilder/s · Schärfe ${th.ratio.toFixed(1)}`;
   });
 }
 start().catch((e) => { console.error(e); $('fail').textContent = 'Das hat nicht geladen: ' + (e?.message ?? e); });

@@ -30,7 +30,7 @@ export async function openTheater(view: HTMLElement, progress: (k: number) => vo
   const drops = new Drops(stage.board.blood), chips = new Chips(); scene.add(drops.mesh, chips.wood, chips.spark);
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 260), controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.dampingFactor = 0.07; controls.minDistance = 2.2; controls.maxDistance = 22; controls.maxPolarAngle = 1.52; controls.minPolarAngle = 0.25; controls.enablePan = false;
   const cam = new FightCam(camera, controls), world: World = { blood: drops, props: [], scene, sound: (n, p) => sound.play(n, p), chips: (a, d, n, k) => chips.burst(a, d, n, k), shake: (k) => { cam.shake = Math.min(1.4, cam.shake + k); } };
-  let ratio = Math.min(devicePixelRatio, 2), sum = 0, frames = 0, wait = 0, rate = 0;
+  let ratio = Math.min(devicePixelRatio, 2), sum = 0, frames = 0, wait = 0, rate = 0, limit = Infinity, rest = 0;
   return {
     renderer, stage, scene, R, G, drops, chips, camera, controls, cam, world, models: models({ roman: fr.scene, german: fg.scene }, mats, clips),
     /** Alles außer den Kämpfern: fallende Dinge, Blut, Splitter. */
@@ -38,8 +38,12 @@ export async function openTheater(view: HTMLElement, progress: (k: number) => vo
     sweep() { for (const p of world.props) p.o.removeFromParent(); world.props.length = 0; drops.clear(); },
     step(fight: Fight, t: number, dt: number) { const h = dt * fight.pace(t); fight.update(t + h, h); this.debris(h); return t + h; },
     get ratio() { return ratio; }, get rate() { return rate; },
-    /** Auflösung an das Gerät anpassen. `goal` = angestrebte Bilder pro Sekunde. */
-    govern(dt: number, goal: number, resize: () => void) { sum += dt; frames++; if (sum < 1) return; rate = frames / sum; sum = frames = 0; if (wait-- > 0) return; const top = Math.min(devicePixelRatio, 2); if (rate < goal * 0.7 && ratio > 1) { ratio = Math.max(1, ratio - 0.25); wait = 2; } else if (rate > goal * 0.94 && ratio < top) { ratio = Math.min(top, ratio + 0.25); wait = 6; } else return; renderer.setPixelRatio(ratio); resize(); },
+    /** Auflösung an das Gerät anpassen. `goal` = angestrebte Bilder pro Sekunde. Vor dem Zeichnen aufrufen: eine neue Größe leert das Bild, sonst blitzt der Hintergrund auf. */
+    govern(dt: number, goal: number, resize: () => void) {
+      sum += dt; frames++; if (sum < 1) return; rate = frames / sum; sum = frames = 0; if (rest > 0) rest--; else limit = Infinity; if (wait-- > 0) return; const top = Math.min(devicePixelRatio, 2, limit);
+      if (rate < goal * 0.7 && ratio > 1) { ratio = Math.max(1, ratio - 0.25); limit = ratio; rest = 60; wait = 2; } else if (rate > goal * 0.94 && ratio < top) { ratio = Math.min(top, ratio + 0.25); wait = 6; } else return; // was gerade zu viel war, eine Minute lang nicht wieder versuchen
+      renderer.setPixelRatio(ratio); resize();
+    },
     setRatio(r: number) { ratio = r; renderer.setPixelRatio(r); },
   };
 }

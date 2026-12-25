@@ -119,8 +119,8 @@ function makeBloodLayer(renderer: THREE.WebGLRenderer) {
       float sat = smoothstep(.70, .78, vn(p * 9. + k.y * 13.)) * smoothstep(1., .72, r) * k.w; d = max(d, sat); d *= .72 + .4 * fbm(p * 3. + k.y); d *= k.z; if (d < .01) discard; gl_FragColor = vec4(d, d, 0., d); }` });
   const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; const scene = new THREE.Scene(); scene.add(mesh); const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const fade = new THREE.MeshBasicMaterial({ color: 0, transparent: true, depthTest: false, depthWrite: false });
-  let queue: number[][] = [];
-  const wipe = () => { const c = new THREE.Color(), al = renderer.getClearAlpha(); renderer.getClearColor(c); renderer.setRenderTarget(target); renderer.setClearColor(0, 0); renderer.clear(); renderer.setRenderTarget(null); renderer.setClearColor(c, al); };
+  let queue: number[][] = []; const nothing = new THREE.Scene();
+  const wipe = () => { const c = new THREE.Color(), al = renderer.getClearAlpha(); renderer.getClearColor(c); queue = []; renderer.setRenderTarget(target); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(nothing, cam); renderer.setRenderTarget(null); renderer.setClearColor(c, al); }; // das leere Bild zeichnen, damit auch die verkleinerten Fassungen der Textur neu entstehen: von weitem sieht man nur die
   wipe();
   return {
     texture: target.texture,

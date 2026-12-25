@@ -2,6 +2,7 @@
 // Bauern sind Männer (soldier.ts), alles andere sind vorerst Standbilder (statue.ts).
 import * as THREE from 'three';
 import { colorOf, fileOf, rankOf, type Move, type Piece, type Position } from '../rules.ts';
+import type { Arms } from './fight.ts';
 import { Soldier, type Side } from './soldier.ts';
 import { Statue } from './statue.ts';
 import type { Prop } from './fighter.ts';
@@ -48,9 +49,9 @@ export class Field {
   }
   /** Kurzer Schlag auf dem Brett: herangehen, ein Stoß, der andere fällt. */
   private async strike(f: Figure, foe: Figure, hop: number) {
-    const a = f.body.group, b = foe.body.group, d = b.position.clone().sub(a.position).setY(0).normalize(), near = b.position.clone().addScaledVector(d, f.man ? -1.75 : -1.45).setY(0);
+    const a = f.body.group, b = foe.body.group, d = b.position.clone().sub(a.position).setY(0).normalize(), near = b.position.clone().addScaledVector(d, f.man ? (f.body.arms.weapon === 'spear' ? -1.75 : -1.2) : -1.45).setY(0);
     if (foe.man) foe.body.face(a.position);
-    if (f.man) { if (a.position.distanceTo(b.position) > 1.8) await f.body.go(near, 2.5); f.body.face(b.position); f.body.thrust(); await this.wait(0.38); } else { await f.body.go(near, hop); void f.body.lunge(d); await this.wait(0.17); }
+    if (f.man) { if (a.position.distanceTo(b.position) > (f.body.arms.weapon === 'spear' ? 1.8 : 1.3)) await f.body.go(near, 2.5); f.body.face(b.position); f.body.thrust(); await this.wait(0.38); } else { await f.body.go(near, hop); void f.body.lunge(d); await this.wait(0.17); }
     if (!foe.man) { this.th.world.sound('wood', 0.9); await foe.body.topple(d); this.retire(foe); return; }
     const wound = V(0.05, 1.22, 0.14); foe.body.die('deathD', wound); const gear = this.letGo(foe.body, d); this.th.world.sound('flesh', 0.9); const p = b.position.clone().setY(1.2); this.th.drops.spray(p, d, 30, 2.0, 0.7);
     await this.wait(1.15); this.th.world.sound('fall', 0.8); this.th.drops.pool(b.position.x + d.x * 0.35, b.position.z + d.z * 0.35, 0.42); await this.wait(0.55); for (let k = 1; k > 0; k -= 0.08) { foe.body.blood.fade.value = k; await this.wait(0.03); } this.retire(foe); for (const g of gear) { g.o.removeFromParent(); const l = this.th.world.props; if (l.includes(g)) l.splice(l.indexOf(g), 1); }
@@ -58,13 +59,31 @@ export class Field {
   /** Schild und Speer fallen aus den Händen. */
   private letGo(s: Soldier, d: THREE.Vector3): Prop[] {
     const side = V(d.z, 0, -d.x), make = (o: THREE.Object3D, v: THREE.Vector3, w: THREE.Vector3, flat: Prop['flat'], half: number): Prop => { this.th.scene.attach(o); return { o, p: o.position, v, w, flat, half, rest: false }; };
-    const out = [make(s.shield, d.clone().multiplyScalar(0.5).addScaledVector(side, -0.5), V(0.6, 0.2, -0.8), 'plate', 0.5), make(s.spear, d.clone().multiplyScalar(0.2).addScaledVector(side, 0.6), V(1, 1, 3), 'rod', 0.9)]; this.th.world.props.push(...out); return out;
+const out = [make(s.weapon, d.clone().multiplyScalar(0.2).addScaledVector(side, 0.6), V(1, 1, 3), 'rod', s.arms.weapon === 'spear' ? 0.9 : 0.2)]; if (s.arms.shield) out.push(make(s.shield, d.clone().multiplyScalar(0.5).addScaledVector(side, -0.5), V(0.6, 0.2, -0.8), 'plate', 0.5)); this.th.world.props.push(...out); return out;
   }
   /** Blutlache, auch für übersprungene Kämpfe. */
   stain(at: THREE.Vector3) { const g = this.th.stage.board.blood; for (let k = 0; k < 7; k++) { const r = k ? 0.12 + Math.random() * 0.5 : 0, a = Math.random() * 6.3, s = k ? 0.05 + Math.random() * 0.13 : 0.34 + Math.random() * 0.12; g.splat(at.x + Math.cos(a) * r, at.z + Math.sin(a) * r, s * (1 + Math.random() * 0.5), s, a, k ? 0.7 : 0.95, k ? 1 : 0.5); } }
 
+  /** Wohin genau die Figur von `from` auf dem Feld `to` gehört. */
+  goal(from: number, to: number) { return this.spot(this.at.get(from)!, to); }
   /** Zug, den der große Kampf schon erledigt hat: Verlierer weg, Sieger auf sein Feld. */
-  settle(move: Move) { const f = this.at.get(move.from)!, foe = this.at.get(move.captured!)!; this.at.delete(move.from); this.at.delete(move.captured!); this.retire(foe); f.body.stand(this.spot(f, move.to)); this.at.set(move.to, f); return f; }
+  settle(move: Move, arms: Arms) { const f = this.at.get(move.from)!, foe = this.at.get(move.captured!)!; this.at.delete(move.from); this.at.delete(move.captured!); this.retire(foe); f.body.stand(this.spot(f, move.to)); if (f.man) f.body.arm(arms); this.at.set(move.to, f); }
+
+  /** Für ein neues Spiel: alle vom Brett, damit jeder frisch und sauber antritt. */
+  clear() { for (const f of this.at.values()) this.retire(f); this.at.clear(); }
+  /** Wer im Weg steht, macht Platz: `lines` sind die Strecken, auf denen gleich gekämpft wird. Ohne `lines` gehen alle zurück auf ihr Feld. */
+  makeRoom(lines: [THREE.Vector3, THREE.Vector3, number][] | null, dt: number, not: number[]) {
+    const all = [...this.at].filter(([sq]) => !not.includes(sq)), d = V(), c = V(), line = new THREE.Line3(); if (!lines && !all.some(([, f]) => f.body.aside)) return true;
+    const want = all.map(([sq, f]) => { const h = this.spot(f, sq); return lines ? (f.body.aside ?? h.clone()).clone().lerp(h, 1 - Math.exp(-dt * 2)) : h; });
+    if (lines) for (let r = 0; r < 4; r++) {
+      for (const w of want) for (const [a, b, wide] of lines) { line.set(a, b).closestPointToPoint(w, true, c); d.copy(w).sub(c).setY(0); const L = d.length(); if (L < wide) w.addScaledVector(L > 1e-3 ? d.divideScalar(L) : d.set(1, 0, 0), wide - L); }
+      for (let i = 0; i < want.length; i++) for (let j = 0; j < i; j++) { d.copy(want[i]).sub(want[j]).setY(0); const L = d.length(); if (L < 0.95 && L > 1e-3) { d.multiplyScalar((0.95 - L) / L / 2); want[i].add(d); want[j].sub(d); } }
+    }
+    let home = true; all.forEach(([sq, f], i) => { const h = this.spot(f, sq), at = f.body.group.position; if (!f.body.aside && want[i].distanceTo(h) < 0.01) return; if (!lines && at.distanceTo(h) < 0.02) { at.copy(h); f.body.aside = null; return; } f.body.aside = want[i]; home = false; }); return home;
+  }
+  /** Die beiden aus der Nähe gezeichneten Kämpfer bekommen von oben dieselbe Scheibe wie alle anderen. */
+  private ring = (['roman', 'german'] as const).map((k) => { const m = new THREE.Mesh(discShape, discMat[k]); m.renderOrder = 1; m.visible = false; return m; });
+  duelists(at: [THREE.Vector3, THREE.Vector3] | null, alive: [boolean, boolean] = [true, true]) { this.ring.forEach((m, n) => { m.visible = !!at && alive[n]; if (at) m.position.copy(at[n]).setY(0.008); if (!m.parent) this.th.scene.add(m); }); }
 
   // Uhr der kleinen Pausen, damit alles im selben Takt läuft wie die Bilder
   private timers: { t: number; done(): void }[] = [];

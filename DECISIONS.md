@@ -144,6 +144,15 @@ Qualität habe ich nicht selbst getestet. Typische Schwächen von KI-Figuren (ä
 - **Lösung:** Ellbogen und Handgelenk haben ein Gedächtnis und bewegen sich stetig auf die neue Lösung zu (`ArmState` in `man.ts`), der Griff sitzt trotzdem genau. Die Hand hält 25 cm Abstand zur Schulter. An- und Auslaufen, Treten und Fallen blenden weich über.
 - **Messung statt Augenmaß:** Gezählt wird, wie oft die Waffenspitze von Bild zu Bild hin und her springt. Vorher 5.333 Mal in 60 Kämpfen, jetzt 21 Mal in 90, höchstens 3 cm. Daneben gehen jetzt 2 von 127 Treffern statt 11 von 128. Diese Messung gehört ab jetzt zu jeder Änderung an der Bewegung.
 
+## Nachtrag 2026-12-25, 22:30 Uhr: Kämpfe auf dem ganzen Feld
+
+- **Kein Schnitt mehr.** Der Kampf beginnt auf den echten Feldern (`Choice.start`), die feinen Männer ersetzen die leichten an Ort und Stelle. Für Wurf und Sturm nehmen beide erst Abstand.
+- **Platz machen** (`Field.makeRoom`): Die Wege im Kampf sind geplant, also weichen Nachbarn schon aus, bevor jemand ankommt, und halten untereinander Abstand. Danach gehen alle zurück.
+- **Der Sieger geht auf sein Feld** (`Fight.march`), der Tote verschwindet, das Blut bleibt.
+- **Ausrüstung bleibt** (`Arms`): Speer oder Klinge, mit oder ohne Schild. Eine Klinge hat jeder immer.
+- **Weißes Blitzen:** Die Schärfe wurde nach dem Zeichnen angepasst. Eine neue Größe leert das Bild, also war kurz der helle Hintergrund zu sehen. Jetzt vor dem Zeichnen, und eine zu hohe Schärfe wird eine Minute lang nicht wieder versucht.
+- **Blut nach neuem Spiel:** Gelöscht wurde nur die große Fassung der Bluttextur. Von weitem zeigt die Grafikkarte aber verkleinerte Fassungen, und die waren noch rot. Jetzt entstehen alle neu, und alle Männer treten sauber an.
+
 ## Quellen
 
 1. Engine: [Babylon.js 9.0](https://blogs.windows.com/windowsdeveloper/2026/03/26/announcing-babylon-js-9-0) · [PlayCanvas ohne Editor](https://developer.playcanvas.com/user-manual/engine/standalone/) · [Unity Personal](https://unity.com/products/unity-personal) · [Unity Splash-Screen 2024](https://wccftech.com/unity-to-cap-runtime-fee-to-4-of-revenue-over-1m-users-will-self-report-figures/) · [Godot iOS-Export per Action](https://awesome.ecosyste.ms/projects/github.com%2Fdulvui%2Fgodot4-ios-export) · [Godot-Web auf iOS: Kontextverlust](https://forum.godotengine.org/t/webgl-context-loss-and-app-crash-in-godot-4-3-exported-web-on-ios-browsers/81024)
