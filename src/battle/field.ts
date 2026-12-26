@@ -134,6 +134,8 @@ const out = [make(s.weapon, d.clone().multiplyScalar(0.2).addScaledVector(side, 
   async surrender(loser: Side) {
     const king = [...this.at.values()].find((f) => f.piece.toLowerCase() === 'k' && sideOf(f.piece) === loser)!; for (const { piece, body } of this.at.values()) if (sideOf(piece) !== loser && (body instanceof Soldier || body instanceof Rider)) body.joy = 1; await this.hand.kneel(king);
   }
+  /** Schlachtruf zu Beginn, Jubel nach einem Sieg: nicht alle, nicht im Takt, und niemand muss darauf warten. */
+  roar(side: Side | null, seconds: number, share = 1) { for (const { piece, body } of [...this.at.values()]) { if ((side && sideOf(piece) !== side) || !(body instanceof Soldier || body instanceof Rider) || Math.random() > share) continue; const at = Math.random() * 0.5; void this.wait(at).then(() => { if (!body.still) return; body.joy = 1; return this.wait(seconds * (0.7 + Math.random() * 0.5)).then(() => { body.joy = 0; }); }); } }
   /** Verwandlung: ein Blitz, und eine andere steht da. */
   crown(sq: number) { this.th.fx.bolt(center(sq), 0); this.th.world.shake(0.8); this.th.world.sound('thunder', 0.7); }
   /** Roter Ring unter dem König im Schach. */

@@ -53,7 +53,7 @@ export async function openTheater(view: HTMLElement, progress: (k: number) => vo
     /** Alles außer den Kämpfern: fallende Dinge, Blut, Splitter. */
     debris(h: number) { stepProps(world.props, h, (n, p) => sound.play(n, p)); drops.step(h); chips.step(h); arrows.step(h, (at) => { if (Math.random() < h * 26) fx.puff('fire', at, 1, 0.02); }); fx.step(h); stage.weather(fx.gloom, fx.flash); stage.board.blood.flush(); },
     /** Was von selbst geschieht: Feuerstellen, Fahnen, Raben. `rich` = 0 spart Teilchen, wenn das Gerät ruht. */
-    ambient(t: number, dt: number) { air += dt; camp.tick(t); ravens.step(t, dt); camp.fires.forEach((f, i) => { smoulder[i] += dt * (10 + f.wide * 34); while (smoulder[i] > 1) { smoulder[i]--; const p = f.at.clone().add(new THREE.Vector3((Math.random() - 0.5) * f.wide, 0, (Math.random() - 0.5) * f.wide)), x = Math.random(); fx.puff(x < 0.82 ? 'fire' : x < 0.93 ? 'smoke' : 'ember', p, 1, f.wide * 0.18); } }); void air; },
+    ambient(t: number, dt: number) { air += dt; camp.tick(t); ravens.step(t, dt); camp.fires.forEach((f, i) => { smoulder[i] += dt * (10 + f.wide * 34); while (smoulder[i] > 1) { smoulder[i]--; const p = f.at.clone().add(new THREE.Vector3((Math.random() - 0.5) * f.wide, 0, (Math.random() - 0.5) * f.wide)), x = Math.random(); fx.puff(x < 0.82 ? 'fire' : x < 0.93 ? 'smoke' : 'ember', p, 1, f.wide * 0.18, undefined, Math.min(1, 0.45 + f.wide * 1.2)); } }); void air; },
     sweep() { for (const p of world.props) p.o.removeFromParent(); world.props.length = 0; drops.clear(); },
     step(fight: Fight, t: number, dt: number) { const h = dt * fight.pace(t); fight.update(t + h, h); this.debris(h); return t + h; },
     get ratio() { return ratio; }, get rate() { return rate; },

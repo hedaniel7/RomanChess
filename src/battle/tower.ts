@@ -1,6 +1,7 @@
 // Der Belagerungsturm: rollt auf echten Rädern, dreht sich in Fahrtrichtung, rammt, und oben steht ein Bogenschütze. Am Ende zerbricht er in Stücke.
 import * as THREE from 'three';
 import type { Side } from './cast.ts';
+import { gear } from './gear.ts';
 import { clamp, smooth } from './man.ts';
 import { Archer } from './archer.ts';
 import type { Body, Models } from './soldier.ts';
@@ -9,7 +10,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), 
 export class Tower implements Body {
   readonly group = new THREE.Group(); readonly tall = 3.3; readonly archer: Archer; readonly side: Side; private pieces: Piece[] = []; private src: THREE.Mesh | null = null; readonly wide = 0.72; aside: THREE.Vector3 | null = null; private box = new THREE.Group(); private wheels: { o: THREE.Object3D; r: number }[] = []; private home: number; private heading: number; private drift = V(); private speed = 0; private goal: { to: THREE.Vector3; top: number; dir: number; done: () => void } | null = null; private job: { t: number; length: number; step(k: number): void; done(): void } | null = null; private mats: THREE.MeshStandardMaterial[] = [];
   constructor(src: THREE.Group, side: Side, m: Models, seed: number) {
-    this.side = side; this.archer = new Archer(m, side, seed); this.archer.group.position.set(0, FLOOR[side], 0); this.box.add(this.archer.group);
+    this.side = side; this.archer = new Archer(m, side, seed); this.archer.group.position.set(0, FLOOR[side], 0); this.box.add(this.archer.group); if (side === 'german') { const l = gear.ladder(m.mats, 1.95); l.position.set(0.05, 0.02, -0.98); l.rotation.x = 0.11; this.box.add(l); }
     const s = src.clone(true); s.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = m.receiveShadow = true; if (!this.mats.length) this.mats.push((m.material as THREE.MeshStandardMaterial).clone()); m.material = this.mats[0]; if (!m.name.startsWith('wheel')) this.src = m; else this.wheels.push({ o: m, r: m.userData.r as number }); } }); this.box.add(s); this.group.add(this.box); this.home = side === 'roman' ? Math.PI : 0; this.heading = this.home;
   }
   get still() { return !this.goal && !this.aside && !this.job && !this.pieces.length; }

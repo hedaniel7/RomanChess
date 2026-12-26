@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { consider } from '../ai.ts';
 import { START, colorOf, fromFen, inCheck, legalMoves, makeMove, san, status, type Move, type Position } from '../rules.ts';
-import { center, Field, type Kit } from './field.ts';
+import { center, Field, sideOf, type Kit } from './field.ts';
 import { Fight, type Choice } from './fight.ts';
 import { direct, someLength } from './director.ts';
 import { FightCam, type Pair } from './fightcam.ts';
@@ -31,7 +31,7 @@ async function start() {
   // ---------- Partie ----------
   let history: { pos: Position; san: string; /** Ausrüstung aller, bevor der nächste Zug kam */ kit?: Kit }[] = [], selected: number | null = null, busy = false;
   const current = () => history[history.length - 1].pos, over = () => { const s = status(current()); return s === 'checkmate' || s === 'stalemate'; };
-  function newGame(fen = START) { if (busy) return; history = [{ pos: fromFen(fen), san: '' }]; stage.board.blood.wipe(); th.fx.wipe(); th.arrows.wipe(); th.sweep(); field.clear(); refresh(); }
+  function newGame(fen = START) { if (busy) return; history = [{ pos: fromFen(fen), san: '' }]; stage.board.blood.wipe(); th.fx.wipe(); th.arrows.wipe(); th.sweep(); field.clear(); refresh(); if (length !== 'off') field.roar(null, 1.7); }
   /** Nimmt den eigenen letzten Zug zurück, samt der Antwort des Computers. Das Blut bleibt. */
   function undo() { if (busy || history.length === 1) return; history.pop(); if (current().turn === COMPUTER && history.length > 1) history.pop(); refresh(); const k = history[history.length - 1].kit; if (k) field.outfit(k); }
   function refresh() { selected = null; field.hand.release(); const p = current(); field.alarm(inCheck(p) ? p.board.findIndex((x) => x === (p.turn === 'w' ? 'K' : 'k')) : null); field.select(null, []); field.arrange(current()); tell(); }
@@ -58,7 +58,7 @@ async function start() {
       if (scene) { skipping = false; acting = true; document.body.dataset.duel = 'on'; const cast = field.cast(move), high = cast.A.body.tall > 3 || cast.X.body.tall > 3; if (near) { await dip(1, 0.2); shot = { R: { pos: cast.A.body.group.position }, G: { pos: cast.b }, axis: Math.atan2(cast.d.x, cast.d.z), facing: () => Math.atan2(cast.d.x, cast.d.z), least: high ? 9.5 : 7.5, high: high ? 1.5 : 1.05 }; home.at.copy(camera.position); home.target.copy(controls.target); const o = camera.position.clone().sub(controls.target); mode('fight'); cam.start(shot, Math.atan2(-o.z, o.x)); void dip(0, 0.25); }
         await field.play(move, scene); if (shot) { await dip(1, 0.2); shot = null; field.show(); mode('board'); camera.position.copy(home.at); controls.target.copy(home.target); controls.update(); void dip(0, 0.3); } acting = skipping = false; delete document.body.dataset.duel; } else await battle(move, colorOf(pos.board[move.from]!) === 'w' ? 'roman' : 'german');
     }
-    if (move.promotion) field.crown(move.to); history.push(next); refresh(); if (status(next.pos) === 'checkmate' && length !== 'off') { if (!skipping) await field.surrender(next.pos.turn === 'w' ? 'roman' : 'german'); }
+    if (move.promotion) field.crown(move.to); history.push(next); refresh(); if (move.captured !== undefined && length !== 'off' && !skipping) field.roar(sideOf(pos.board[move.from]!), 1.1, 0.6); if (status(next.pos) === 'checkmate' && length !== 'off') { if (!skipping) await field.surrender(next.pos.turn === 'w' ? 'roman' : 'german'); }
   }
 
   let shot: Pair | null = null; // Nahkamera für eine Szene

@@ -36,14 +36,16 @@ _Captured 2026-10-10 from Daniel's voice note. An earlier attempt was an empty G
 | Spears stay in the shield, he cuts them off, the stumps stay for good | Done, also for arrows (`scars.ts`) |
 | Horses: lance at full speed, he flies three metres back. And the other way round | `lance`, `trample`, `joust`; `brace` (spear planted in the ground), `dismount` |
 | Bishops: lightning or magic, more religious | `lightning`: the legion eagle carries Jupiter's bolt, the priest calls Donar. `ravens`: the birds he reads omens from attack. |
-| Towers: go wild | They shoot, roll over people, burn and break into planks |
+| Towers: go wild | They shoot, roll over people, burn (`arson`, `torch`, `firearrows`) and break into planks |
 | Pick up a second sword, loot shields and lances, two-sword style | The winner may take a second blade, the enemy's shield or his spear and keeps it. Two blades have their own blows and three endings (`twinCross`, `twinWhirl`, `twinThrow`). |
 | "The Germans had axes, right?" | Yes, see below. Two in five warriors carry one. The others have a single-edged sword instead of the short knife from the drawing. |
 | Symbols are oldish, especially the queen | New flat ones, drawn from scratch (`signs.ts`) |
 | Step sound and metal clang are not good | Parked: one line in `sound.ts` (`PARKED`) |
 | More creative surroundings | Roman marching camp behind your army, a sacred grove with altar, pole gods and looted shields behind theirs, fires, flags, ravens |
 
-**Added by Claude, not asked for:** at checkmate the beaten king throws down his sword and kneels while the other army cheers; a red ring under a king in check; lightning when a pawn becomes a queen; tunics in different wool colours so the warriors do not look like copies.
+**Added by Claude, not asked for:** at checkmate the beaten king throws down his sword and kneels while the other army cheers; a red ring under a king in check; lightning when a pawn becomes a queen; tunics in different wool colours so the warriors do not look like copies; the cloaks from the drawings (purple, fur, red, green), they swing; a war cry at the start and cheering after a win.
+
+**"Let them fight 1,000 battles, keep the best."** (Daniel's idea from 2026-12-25.) Planning a fight takes a quarter of a millisecond. So before every duel the game plans about a dozen, rates them (variety, wounds on both sides, nobody slides or stands inside the other) and shows the best one. `src/battle/director.ts`.
 
 **Why archers on the towers (Claude's decision, easy to change).** The Rodin credits are used up, so there were no new bodies. The two riders' bodies fit the archer drawings well (mail shirt, green tunic), bow and quiver are built in code. A rook strikes along straight lines from far away, just like an archer. The chess set stays as it is.
 
@@ -51,17 +53,16 @@ _Captured 2026-10-10 from Daniel's voice note. An earlier attempt was an empty G
 
 **What is not right yet**
 
-- Not tested on a real phone. More is drawn now than on 25 December (about 280 draw calls, 550,000 triangles). If it stutters, the grove and the camp go first.
+- Not tested on a real phone. More is drawn now than on 25 December (about 290 draw calls and 640,000 triangles at the start of a game). If it stutters, the sharpness goes down by itself; after that the grove and the camp would go first.
 - Riders, towers and priests have two or three scenes each, not dozens. After a few games you will have seen them.
-- "Nah heran" only follows the duels on foot. Scenes with riders, towers and lightning are always seen from the field.
-- Taking back a move gives a pawn his original gear back, not what he had looted before.
-- Capes, open mouths and different faces are still missing. The Germanic tower has no ladder.
+- Open mouths and different faces are still missing: all legionaries share one face, all warriors too.
+- Close up, a cloak sometimes lets armour or hair poke through.
 
 **Next step:** Daniel plays and says what bothers him first.
 
 **How to add an idea.** A new ending for a duel is one entry in `src/battle/ends.ts`: when it fits, how often, what happens. A new scene for riders, towers or priests is one entry in `scenes.ts`. A new blow is a few numbers in `book.ts`. Nothing else has to change.
 
-**How it is built.** `src/battle/`: `fight.ts` plans a duel (opening, series of blows, ending), `fighter.ts` turns the plan into posture and footwork, `man.ts` moves the bones, `actor.ts` is one man in a scene, `archer.ts`, `mount.ts`, `tower.ts`, `soldier.ts` are the figures on the board, `gear.ts` builds weapons and shields, `fx.ts` fire, smoke and lightning, `camp.ts` and `ravens.ts` the surroundings, `blood.ts`, `stage.ts`, `sound.ts`. `game.ts` runs the chess game, `field.ts` knows who stands where, `cast.ts` says who plays which piece and what he carries. `tools/men/build.sh` makes the light figures from the Rodin models in `figures/`.
+**How it is built.** `src/battle/`: `fight.ts` plans a duel (opening, series of blows, ending), `fighter.ts` turns the plan into posture and footwork, `man.ts` moves the bones, `actor.ts` is one man in a scene, `archer.ts`, `mount.ts`, `tower.ts`, `soldier.ts` are the figures on the board, `gear.ts` builds weapons and shields, `fx.ts` fire, smoke and lightning, `camp.ts` and `ravens.ts` the surroundings, `cape.ts` the cloaks, `director.ts` picks the best fight, `blood.ts`, `stage.ts`, `sound.ts`. `game.ts` runs the chess game, `field.ts` knows who stands where, `cast.ts` says who plays which piece and what he carries. `tools/men/build.sh` makes the light figures from the Rodin models in `figures/`.
 
 ### What we know about the real ones (2026-12-26)
 
@@ -95,7 +96,7 @@ What Daniel decided or asked for. Where it differs from the older sections, this
 
 Not now. First the other figures and the game.
 
-1. **Let them fight 1,000 battles, keep the 100 best.** Put the men into a simulation, let them fight about 1,000 battles, pick the most interesting ones and play those in the game.
+1. (Done differently, 2026-12-26, see above.) **Let them fight 1,000 battles, keep the 100 best.** Put the men into a simulation, let them fight about 1,000 battles, pick the most interesting ones and play those in the game.
 2. **Moves that go wrong.** One man tries to slam the other with his shield, misses and loses his balance. In one version he saves himself with the shield, in another the opponent uses it and kills him.
 3. **Research how they really fought.** History books, videos, people who have tried it. Players who look closely should notice that somebody thought deeply about every detail, down to how a man holds and uses his weapon.
 4. (Done 2026-12-26.) **A soldier has a history.** What happens to him stays with him: a broken spear, wounds, a lost shield. After a win he might take his opponent's weapon, perhaps rarely. What does history say about that? Careful: he must never run out of weapons, so perhaps he always keeps a sword.

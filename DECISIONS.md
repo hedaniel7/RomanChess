@@ -165,6 +165,8 @@ Qualität habe ich nicht selbst getestet. Typische Schwächen von KI-Figuren (ä
 - **Szenen auf dem Brett** laufen als kurze Drehbücher (`async`), die auf die Spieluhr warten. Der Mann darin ist dieselbe bewegliche Fassung wie im Zweikampf (`actor.ts`). Blut, Beute und Pfeile im Schild gehen danach an den Soldaten zurück.
 - **Klingen schwingen auf Bögen.** Zwei gegensätzliche Richtungen wurden vorher durch null gemittelt, die Klinge klappte in einem Bild um. Jetzt dreht sie höchstens 27 Bogenmaß je Sekunde, der Weg führt über oben. Hände sind auf 13 m/s begrenzt, im Treffer 24.
 - **Gemessen:** 96 Kämpfe, 92 verschiedene Abläufe, 6 von 758 Treffern mehr als 12 cm daneben, keine ungültigen Zahlen. 24 automatische Partien ohne Abweichung zwischen Stellung und Feld.
+- **Regisseur statt Bibliothek:** Daniel wollte 1.000 Kämpfe vorab spielen und die 100 besten behalten. Weil ein Plan nur 0,25 ms kostet, sucht das Spiel lieber vor jedem Kampf aus rund einem Dutzend frischer Pläne den besten aus. So wiederholt sich nichts, und Beute und Verletzungen passen immer.
+- **Umhänge** sind 120 Punkte mit Fäden dazwischen, die dem Körper ausweichen. Alles zusammen rechnet die CPU etwa 1,4 ms je Bild (Laptop-Klasse).
 - **Keine neuen Lampen für Blitz und Feuer:** jede zusätzliche Lampe übersetzt alle Materialien neu und ließe das Bild stocken. Das Gewitter dreht nur an den vorhandenen Reglern. Feuer, Rauch und Staub sind zusammen ein Zeichenaufruf.
 - **Türme zerbrechen** in etwa 20 Stücke, die sich die Punkte des ganzen Turms teilen und nur eigene Dreieckslisten haben.
 
