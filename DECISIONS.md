@@ -158,6 +158,16 @@ Qualität habe ich nicht selbst getestet. Typische Schwächen von KI-Figuren (ä
 - **Weißes Blitzen:** Die Schärfe wurde nach dem Zeichnen angepasst. Eine neue Größe leert das Bild, also war kurz der helle Hintergrund zu sehen. Jetzt vor dem Zeichnen, und eine zu hohe Schärfe wird eine Minute lang nicht wieder versucht.
 - **Blut nach neuem Spiel:** Gelöscht wurde nur die große Fassung der Bluttextur. Von weitem zeigt die Grafikkarte aber verkleinerte Fassungen, und die waren noch rot. Jetzt entstehen alle neu, und alle Männer treten sauber an.
 
+## Nachtrag 2026-12-26, nachts: Angriff heißt Angriff
+
+- **Plan statt Reaktion bleibt.** Ein Kampf wird vor dem ersten Bild ganz geplant: Eröffnung, zwei bis sechs Schlagfolgen, ein Ende. Nur so treffen Klingen auf den Punkt aufeinander. Neu ist der Takt: beide Klingen werden im selben Augenblick auf denselben Punkt im Raum gezogen, alle 0,36 bis 0,47 Sekunden.
+- **Enden und Szenen als Listen** (`ends.ts`, `scenes.ts`): jede Szene nennt Bedingung und Gewicht. Zuletzt Gesehenes kommt seltener. Das ist das „System“, nach dem Daniel gefragt hat.
+- **Szenen auf dem Brett** laufen als kurze Drehbücher (`async`), die auf die Spieluhr warten. Der Mann darin ist dieselbe bewegliche Fassung wie im Zweikampf (`actor.ts`). Blut, Beute und Pfeile im Schild gehen danach an den Soldaten zurück.
+- **Klingen schwingen auf Bögen.** Zwei gegensätzliche Richtungen wurden vorher durch null gemittelt, die Klinge klappte in einem Bild um. Jetzt dreht sie höchstens 27 Bogenmaß je Sekunde, der Weg führt über oben. Hände sind auf 13 m/s begrenzt, im Treffer 24.
+- **Gemessen:** 96 Kämpfe, 92 verschiedene Abläufe, 6 von 758 Treffern mehr als 12 cm daneben, keine ungültigen Zahlen. 24 automatische Partien ohne Abweichung zwischen Stellung und Feld.
+- **Keine neuen Lampen für Blitz und Feuer:** jede zusätzliche Lampe übersetzt alle Materialien neu und ließe das Bild stocken. Das Gewitter dreht nur an den vorhandenen Reglern. Feuer, Rauch und Staub sind zusammen ein Zeichenaufruf.
+- **Türme zerbrechen** in etwa 20 Stücke, die sich die Punkte des ganzen Turms teilen und nur eigene Dreieckslisten haben.
+
 ## Quellen
 
 1. Engine: [Babylon.js 9.0](https://blogs.windows.com/windowsdeveloper/2026/03/26/announcing-babylon-js-9-0) · [PlayCanvas ohne Editor](https://developer.playcanvas.com/user-manual/engine/standalone/) · [Unity Personal](https://unity.com/products/unity-personal) · [Unity Splash-Screen 2024](https://wccftech.com/unity-to-cap-runtime-fee-to-4-of-revenue-over-1m-users-will-self-report-figures/) · [Godot iOS-Export per Action](https://awesome.ecosyste.ms/projects/github.com%2Fdulvui%2Fgodot4-ios-export) · [Godot-Web auf iOS: Kontextverlust](https://forum.godotengine.org/t/webgl-context-loss-and-app-crash-in-godot-4-3-exported-web-on-ios-browsers/81024)
