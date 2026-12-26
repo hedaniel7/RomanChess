@@ -8,7 +8,9 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 interface End { weight(f: Fight, W: Side, L: Side): number; play(f: Fight, W: Side, L: Side, t: number): number }
 const blade = (w: number) => (_f: Fight, W: Side) => (W.weapon === 'blade' ? w : 0), stab = (w: number) => (_f: Fight, W: Side) => (W.weapon === 'blade' && W.F.stabs ? w : 0), spear = (w: number) => (_f: Fight, W: Side) => (W.weapon === 'spear' ? w : 0);
 const recent: string[] = []; // damit sich dieselben Enden nicht häufen
-export function chooseEnd(f: Fight, W: Side): string { const w: Record<string, number> = {}; for (const k in ENDS) { const at = recent.lastIndexOf(k); w[k] = ENDS[k].weight(f, W, W.foe) * (at < 0 ? 1 : 0.08 + 0.12 * (recent.length - 1 - at)); } const e = f.pick(w); recent.push(e); if (recent.length > 5) recent.shift(); return e; }
+export function chooseEnd(f: Fight, W: Side): string { const w: Record<string, number> = {}; for (const k in ENDS) { const at = recent.lastIndexOf(k); w[k] = ENDS[k].weight(f, W, W.foe) * (at < 0 ? 1 : 0.08 + 0.12 * (recent.length - 1 - at)); } return f.pick(w); }
+/** Erst wenn ein Kampf wirklich gezeigt wird, gilt sein Ende als gesehen. */
+export function saw(e: string) { recent.push(e); if (recent.length > 5) recent.shift(); }
 
 /** Die Klinge fährt heraus: Blut spritzt, der Getroffene sackt ein Stück. */
 function pullOut(f: Fight, L: Side, k: number, bone: string, at: THREE.Vector3, dir: THREE.Vector3, amount: number) { f.on(k, () => { f.w.blood.spray(L.F.bodyPoint(bone, at), dir.clone().applyAxisAngle(UP, L.F.yaw), amount, 2.5, 0.6); f.w.sound('flesh', 0.8); L.F.jolt.chest.v -= 2.4; }); }

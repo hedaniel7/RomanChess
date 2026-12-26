@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { BLADE, OWN, ROLE, type Arms, type Blade, type Lance, type Role, type Side, type Wall, type Who } from './cast.ts';
 import { bloodSkin, type BloodSkin } from './blood.ts';
+import { Cape, CAPES } from './cape.ts';
 import { readGait, stride, type Gait } from './gait.ts';
 import { BLADES, gear, type Mats } from './gear.ts';
 import { dress, type Scar } from './scars.ts';
@@ -36,13 +37,15 @@ export class Soldier implements Body {
     const role = ROLE[who], kind = role.side, kit = m.kit(who), empty = new THREE.Group(), pawn = who === 'legionary' || who === 'warrior'; this.who = who; this.mats = m.mats; this.role = role; this.arms = role.stand; this.man = new Man({ scene: own(m.files[who]!) }, kind);
     let g = m.gaits.get(who); if (!g) { g = { walk: readGait(this.man, m.clips, 'walk', 0.9, 2.2), run: readGait(this.man, m.clips, 'jog', 1.6, 3.4) }; m.gaits.set(who, g); this.man.forget(); } this.gaits = g; this.group = this.man.group; this.clips = m.clips; this.seed = seed; this.shield = kit.left?.clone() ?? empty; this.spear = kit.spear?.clone() ?? empty; this.blade = kit.blade.clone(); this.own = { shield: this.shield, spear: this.spear, blade: this.blade }; this.piece = m.piece; this.start = who === 'warrior' && (seed * 0.77) % 1 < 0.4 ? { ...role.stand, blade: 'axe' } : role.stand; this.arm(this.start);
     const size = pawn ? 0.955 + ((seed * 1.37) % 1) * 0.075 : 1, tone = pawn ? 0.86 + ((seed * 2.71) % 1) * 0.2 : 1, mat = this.man.mesh.material as THREE.MeshStandardMaterial; this.group.scale.setScalar(size); mat.color.setRGB(tone, tone * 0.985, tone * 0.96); this.blood = bloodSkin(mat); if (who === 'warrior') this.blood.cloth.copy(DYES[Math.floor(((seed * 3.17) % 1) * DYES.length)]);
+    this.cape = CAPES[who] ? new Cape(this.man, who) : null;
     this.home = (kind === 'roman' ? Math.PI : 0) + Math.sin(seed * 11) * 0.06; this.heading = this.home;
   }
+  private cape: Cape | null;
   private marks: Scar[] = []; private mats: Mats; /** Was für den Rest der Partie im Schild steckt. */ get scars() { return this.marks; } set scars(l: Scar[]) { this.marks = l; dress(this.shield, l, this.mats); }
   /** Jubelt: Waffe hoch. */ joy = 0; private glee = 0;
   /** Hebt Adler oder Stab zum Himmel, 0 oder 1. */ call = 0; private raised = 0;
   get kind() { return this.man.kind; }
-  get still() { return !this.goal && !this.aside && !this.foe && this.walk < 0.01 && this.strike < 0 && !this.fall && !this.call && this.raised < 0.01 && !this.joy && this.glee < 0.01; }
+  get still() { return !this.cape && !this.goal && !this.aside && !this.foe && this.walk < 0.01 && this.strike < 0 && !this.fall && !this.call && this.raised < 0.01 && !this.joy && this.glee < 0.01; }
   /** Wieder lebendig und vollständig auf ein Feld stellen. */
   stand(at: THREE.Vector3, keep = false) { if (!keep) { this.arm(this.start); this.scars = []; this.blood.reset(); } this.call = this.raised = this.joy = this.glee = 0; this.aside = this.foe = null; this.drift.set(0, 0, 0); this.group.position.copy(at); this.heading = this.home; this.goal = null; this.fall = null; this.strike = -1; this.walk = this.speed = 0; this.man.forget(); this.blood.fade.value = 1; this.group.visible = true; }
   /** Nur mit dem ausrüsten, was er noch hat. */
@@ -64,7 +67,8 @@ export class Soldier implements Body {
   /** Tödlich getroffen. `side` = Ort der Wunde am Körper (Ruhelage). */
   die(name: string, wound: THREE.Vector3) { this.fall = { t: 0, name }; this.blood.add(wound, 0.13, 0.2); }
   point(bone: string, rest: THREE.Vector3) { return this.man.point(bone, rest).applyMatrix4(this.group.matrixWorld); }
-  update(t: number, dt: number, focus: THREE.Vector3) {
+  update(t: number, dt: number, focus: THREE.Vector3) { this.move(t, dt, focus); this.cape?.update(dt, this.blood.fade.value); }
+  private move(t: number, dt: number, focus: THREE.Vector3) {
     const { man, pose: p, seed } = this, rom = man.kind === 'roman', at = this.group.position, sway = Math.sin(t * 0.55 + seed * 3), br = Math.sin(t * 1.9 + seed * 5), tense = rom ? 0.02 : 0.05 + 0.02 * Math.sin(seed * 9);
     // Gehen: hinschauen, losgehen, am Ziel wieder in Reih und Glied
     if (this.goal) { const g = this.goal, d = g.to.clone().sub(at).setY(0), L = d.length(); this.heading += turnTo(this.heading, L > 0.15 ? Math.atan2(d.x, d.z) : this.home) * (1 - Math.exp(-dt * 9)); this.speed += (Math.min(g.speed, 0.35 + L * 3.2) - this.speed) * (1 - Math.exp(-dt * 8)); const s = Math.min(L, this.speed * dt); if (L > 1e-3) at.addScaledVector(d, s / L); if (L - s < 0.02) { at.copy(g.to); this.goal = null; g.done(); } }

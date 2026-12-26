@@ -40,18 +40,19 @@ export class Stagehand {
   private beaten: Actor | null = null;
   /** Der geschlagene König: Schwert fort, auf die Knie, Kopf gesenkt. Bleibt so, bis neu aufgestellt wird. */
   async kneel(king: Figure) {
+    await this.until(() => !king.body.aside, 2.5);
     const p = king.body.group.position.clone(), out = V(0, 0, (king.body as Soldier).kind === 'roman' ? -1 : 1), a = this.man(king, p.clone().addScaledVector(out, 5)); this.beaten = a; await this.wait(0.7); a.pose(0.35, { hx: -0.42, hy: 1.10, hz: 0.42, dx: 0.7, dy: 0.1, dz: 0.4, nod: 0.25 }); await this.wait(0.45); a.drop(out.clone().multiplyScalar(1.4), 0.5); this.world.sound('drop', 0.8); await this.wait(0.35);
     a.pose(0.55, { crouch: 0.44, stride: 0.62, width: 0.36, lean: 0.26, nod: 0.55, hx: -0.24, hy: 0.62, hz: 0.24, dx: 0.4, dy: -0.3, dz: 0.6, gripR: 0.2, sx: 0.24, sy: 0.62, sz: 0.22, gripL: 0.2 }); await this.wait(0.8);
   }
   release() { if (this.beaten) { const a = this.beaten; this.beaten = null; const m = this.made.find((x) => x.a === a); if (m) this.back(a); } const { props } = this.world; for (const p of props.splice(0)) p.o.removeFromParent(); }
   /** Tote und liegen gebliebene Dinge verschwinden, das Blut bleibt. */
-  async fade(...l: Actor[]) { const { props } = this.world, mine = props.slice(this.props0); for (let k = 1; k > 0; k -= 0.1) { for (const a of l) a.F.fade(k); for (const p of mine) { p.rest = true; p.p.y -= 0.012; } await this.wait(0.03); } this.clear(mine); for (const a of l) this.end(a); }
+  async fade(...l: Actor[]) { const { props } = this.world, mine = props.slice(this.props0); const here = (a: Actor) => this.made.some((x) => x.a === a); for (let k = 1; k > 0; k -= 0.1) { for (const a of l) if (here(a)) a.F.fade(k); for (const p of mine) { p.rest = true; p.p.y -= 0.012; } await this.wait(0.03); } this.clear(mine); for (const a of l) if (here(a)) this.end(a); }
   private clear(mine: Prop[]) { const { props } = this.world; for (const p of mine) { p.o.removeFromParent(); const i = props.indexOf(p); if (i >= 0) props.splice(i, 1); } }
   private async tidy() { this.clear(this.world.props.slice(this.props0)); for (const m of [...this.made]) if (m.stands) this.end(m.a); else this.end(m.a); }
   /** So weit geht es in Richtung d, bevor das Brett zu Ende ist. */
   room(p: THREE.Vector3, d: THREE.Vector3, most: number) { const m = (x: number, v: number) => (v > 1e-3 ? (HALF - 0.4 - x) / v : v < -1e-3 ? (-HALF + 0.4 - x) / v : 99); return Math.max(0, Math.min(most, m(p.x, d.x), m(p.z, d.z))); }
   /** Das Pferd ohne Reiter flieht vom Brett in den Wald. */
-  async flee(r: Rider, d: THREE.Vector3) { const p = r.group.position, out = p.clone().addScaledVector(d, 15); this.field.lane = [[p.clone(), out, 0.7]]; void r.charge(out, 7.5); r.lower(); await this.until(() => Math.max(Math.abs(p.x), Math.abs(p.z)) > HALF + 2.5, 4); for (let k = 1; k > 0; k -= 0.1) { r.gone = k; await this.wait(0.04); } r.group.visible = false; }
+  async flee(r: Rider, d: THREE.Vector3) { const life = r.life, p = r.group.position, out = p.clone().addScaledVector(d, 15); this.field.lane = [[p.clone(), out, 0.7]]; void r.charge(out, 7.5); r.lower(); await this.until(() => Math.max(Math.abs(p.x), Math.abs(p.z)) > HALF + 2.5 || r.life !== life, 4); for (let k = 1; k > 0 && r.life === life; k -= 0.1) { r.gone = k; await this.wait(0.04); } if (r.life === life) r.group.visible = false; }
   /** Der Turm geht in Stücke, der Schütze stürzt herab. */
   async wreck(x: Figure, d: THREE.Vector3, power = 1, burning = false): Promise<Actor> { const t = x.body as Tower, p = t.perch, at = t.group.position.clone(); t.shatter(d, power); t.archer.group.visible = false; const w = this.world; w.sound('crack', 1.3); w.sound('fall', 1.2); w.shake(1.4); this.fx.puff('dust', at.clone().setY(0.6), 22, 0.7); if (burning) { this.fx.fire(() => at.clone().setY(0.2), 1.0, 1.6, 40); this.fx.scorch(at, 1.0); } for (let k = 0; k < 6; k++) w.chips(at.clone().add(V(any(-0.6, 0.6), any(0.4, 1.8), any(-0.6, 0.6))), d.clone().setY(0.8), 14, 'wood');
     const a = this.extra(ARCHER[t.side], at.clone().setY(0), Math.atan2(-d.x, -d.z)); a.T.key(0, { hx: -0.5, hy: 1.6, hz: 0.1, sx: 0.5, sy: 1.6, sz: 0.1 }); a.fling(d, any(1.5, 2.1), 0.35, p.y - 1.35); return a; }

@@ -8,7 +8,7 @@ import type { Drops } from './blood.ts';
 import { Tracks, type Values } from './tracks.ts';
 import { AFTER, ATTACKS, BEATS, guardOf, left, OFF_GUARD, READY, RUN, type Attack, type Beat, type BeatName, type Pose, type Style } from './book.ts';
 import { FULL, type Arms } from './cast.ts';
-import { chooseEnd, ENDS } from './ends.ts';
+import { chooseEnd, ENDS, saw } from './ends.ts';
 import { SAX_DIR } from './fighter.ts';
 import { HALF } from './stage.ts';
 import { CHANNELS } from './tracks.ts';
@@ -18,7 +18,7 @@ const TEMPO = 1.18;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), clampN = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 export type SoundName = 'wood' | 'metal' | 'crack' | 'flesh' | 'step' | 'swing' | 'draw' | 'fall' | 'drop' | 'thunder';
 export interface World { blood: Drops; sound(n: SoundName, power?: number): void; chips(at: THREE.Vector3, dir: THREE.Vector3, n: number, kind: 'wood' | 'spark'): void; props: Prop[]; scene: THREE.Object3D; shake(k: number): void }
-export interface Choice { winner: 'roman' | 'german'; seed: number; length?: 'short' | 'middle' | 'long'; opening?: string; end?: string; /** nur zum Prüfen: feste Folge aus Angriff und Antwort */ script?: [string, Answer, string?][]; /** halber Abstand der Felder, von denen aus sie beginnen */ start?: number; arms?: { roman?: Arms; german?: Arms } }
+export interface Choice { winner: 'roman' | 'german'; seed: number; length?: 'short' | 'middle' | 'long'; opening?: string; end?: string; /** nur zum Prüfen: feste Folge aus Angriff und Antwort */ script?: [string, Answer, string?][]; /** halber Abstand der Felder, von denen aus sie beginnen */ start?: number; arms?: { roman?: Arms; german?: Arms }; /** nur geplant, um ihn zu bewerten */ trial?: boolean }
 export type Answer = 'block' | 'deflect' | 'back' | 'side' | 'parry' | 'graze' | 'open' | 'pilumBreaks' | 'chop' | 'stamp';
 /** Was der Planer über einen Mann weiß. */
 export interface Side { F: Fighter; T: Tracks; s: 1 | -1; foe: Side; weapon: 'spear' | 'blade'; shield: boolean; /** zweite Klinge links */ off: boolean; style: Style; nerve: number; tired: number; hurt: number; loaded: boolean; memory: string[] }
@@ -56,7 +56,7 @@ export class Fight {
     while (rounds-- > 0) { const fix = script[script.length - rounds - 1]; if (fix) lead = fix[2] ? L : W; const r = fix ? this.exchange(lead, t, fix) : this.phrase(lead, t); t = r.t; lead = r.next ?? (this.rnd() < 0.45 + 0.25 * (lead.foe.nerve - lead.nerve) ? lead.foe : lead); }
     this.length = this.kill(W, t);
   }
-  private anchor = 0; private beats = 3;
+  private end = ''; private anchor = 0; private beats = 3;
   /** Der Angreifer wartet nicht: er wirft und rennt, stürmt mit dem Speer voraus oder kommt gleich mit der Klinge. */
   open(W: Side, L: Side): { t: number; next?: Side } {
     const place = this.choice.start ?? this.j(1.2, 2.6), gap = place * 2, spear = W.weapon === 'spear', how = this.choice.opening ?? this.pick(spear ? { throw: gap > 2 ? 1.2 : 0, charge: 1, volley: gap > 2.2 && L.weapon === 'spear' ? 0.8 : 0, drop: gap < 2 ? 1 : 0.35 } : { charge: 1, leapIn: gap > 2.2 ? 0.3 : 0, meet: gap > 2.2 && L.weapon === 'blade' ? 0.6 : 0 }); this.story.push(how);
@@ -294,7 +294,7 @@ if (name === 'throwSpear') { t = this.throwSpear(A, t, this.pick<'deflect' | 'st
 
   // ---------- Das Ende ----------
   kill(W: Side, t: number): number {
-    const end = this.choice.end ?? chooseEnd(this, W); this.story.push('ende ' + end); return ENDS[end].play(this, W, W.foe, t);
+    const end = (this.end = this.choice.end ?? chooseEnd(this, W)); this.story.push('ende ' + end); return ENDS[end].play(this, W, W.foe, t);
   }
   after(W: Side, k: number, at = k + 0.95) { return this.victor(W, at, W.T.get('adv', at - 0.3) - (this.forward ? 0.70 : 0.20)); }
   forward = false; // der andere fällt nach vorn, also Platz machen
@@ -390,6 +390,7 @@ if (name === 'throwSpear') { t = this.throwSpear(A, t, this.pick<'deflect' | 'st
   /** Zeitfaktor (kurze Zeitlupe bei Bruch und Treffer). */
   pace(t: number) { let k = 1; for (const [a, b, s] of this.slow) if (t > a - 0.05 && t < b) k = Math.min(k, s); return k; }
   update(t: number, dt: number) {
+    if (this.end) { saw(this.end); this.end = ''; }
     if (!this.sorted) { this.events = [...this.events.slice(0, this.done), ...this.events.slice(this.done).sort((a, b) => a.t - b.t)]; this.sorted = true; } while (this.done < this.events.length && this.events[this.done].t <= t) this.events[this.done++].f();
     const { R, G } = this, place = (F: Fighter, E: Fighter, s: number): Place => (at) => { if (this.walk?.F === F && at >= this.walk.t0) return this.walking(at); const p = this.spot(F, s, at), q = this.spot(E, -s, at); return { at: p, yaw: Math.atan2(q.x - p.x, q.z - p.z) }; };
     const eyeR = R.bodyPoint('head', V(0, 1.66, 0)), eyeG = G.bodyPoint('head', V(0, 1.66, 0)); this.keepApart(dt);

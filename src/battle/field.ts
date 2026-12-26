@@ -16,6 +16,7 @@ import type { Theater } from './theater.ts';
 
 export interface Figure { piece: Piece; body: Body; badge: THREE.Mesh }
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+export type Kit = Map<number, { arms: Arms; scars: Scar[] }>;
 export const sideOf = (piece: Piece): Side => (colorOf(piece) === 'w' ? 'roman' : 'german');
 /** Mitte eines Feldes. Rom steht vorn bei +z, a1 links vorn. */
 export const center = (sq: number) => V((fileOf(sq) - 3.5) * SQ, 0, (3.5 - rankOf(sq)) * SQ);
@@ -86,6 +87,9 @@ const out = [make(s.weapon, d.clone().multiplyScalar(0.2).addScaledVector(side, 
   /** Zug, den der große Kampf schon erledigt hat: Verlierer weg, Sieger auf sein Feld. */
   settle(move: Move, arms: Arms, scars?: Scar[]) { const f = this.at.get(move.from)!, foe = this.at.get(move.captured!)!; this.at.delete(move.from); this.at.delete(move.captured!); this.retire(foe); f.body.stand(this.spot(f, move.to)); if (f.body instanceof Soldier && f.body.loots) { f.body.arm(arms); if (scars) f.body.scars = scars; } this.at.set(move.to, f); }
 
+  /** Was jeder gerade trägt, zum Merken: Beute und Pfeile im Schild gehören zur Stellung, auch beim Zurücknehmen. */
+  kit(): Kit { const k: Kit = new Map(); for (const [sq, { body }] of this.at) if (body instanceof Soldier && body.loots) k.set(sq, { arms: body.arms, scars: body.scars }); return k; }
+  outfit(k: Kit) { for (const [sq, { arms, scars }] of k) { const s = this.soldier(sq); if (s?.loots) { s.arm(arms); s.scars = scars; } } }
   /** Für ein neues Spiel: alle vom Brett, damit jeder frisch und sauber antritt. */
   clear() { this.hand.release(); for (const f of this.at.values()) this.retire(f); this.at.clear(); }
   /** Wer im Weg steht, macht Platz: `lines` sind die Strecken, auf denen gleich gekämpft wird. Ohne `lines` gehen alle zurück auf ihr Feld. */

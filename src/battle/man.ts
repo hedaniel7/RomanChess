@@ -39,7 +39,7 @@ export class Man {
   readonly mesh: THREE.SkinnedMesh;
   readonly names: string[]; readonly i: Record<string, number> = {};
   readonly rest: V3[]; readonly pos: V3[]; readonly q: Q4[];
-  private bones: THREE.Bone[]; private tips: Record<string, V3> = {}; private long = false; /** Größe gegenüber einem Mann von 1,80 m. */ size = 1; /** Beinlänge und Höhe des Beckens über den Hüftgelenken. */ leg = 0.84; seat = 0.045;
+  private bones: THREE.Bone[]; private tips: Record<string, V3> = {}; /** trägt ein Kleid bis zum Knöchel */ long = false; /** Größe gegenüber einem Mann von 1,80 m. */ size = 1; /** Beinlänge und Höhe des Beckens über den Hüftgelenken. */ leg = 0.84; seat = 0.045;
   readonly gripRest: [V3, V3]; 
   readonly kind: 'roman' | 'german';
   constructor(gltf: { scene: THREE.Group }, kind: 'roman' | 'german') {

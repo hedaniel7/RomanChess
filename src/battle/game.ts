@@ -4,9 +4,10 @@
 import * as THREE from 'three';
 import { consider } from '../ai.ts';
 import { START, colorOf, fromFen, inCheck, legalMoves, makeMove, san, status, type Move, type Position } from '../rules.ts';
-import { center, Field } from './field.ts';
+import { center, Field, type Kit } from './field.ts';
 import { Fight, type Choice } from './fight.ts';
-import { FightCam } from './fightcam.ts';
+import { direct, someLength } from './director.ts';
+import { FightCam, type Pair } from './fightcam.ts';
 import type { Fighter } from './fighter.ts';
 import { smooth } from './man.ts';
 import { blocks } from './ranks.ts';
@@ -28,11 +29,11 @@ async function start() {
   const field = new Field(th);
 
   // ---------- Partie ----------
-  let history: { pos: Position; san: string }[] = [], selected: number | null = null, busy = false;
+  let history: { pos: Position; san: string; /** Ausrüstung aller, bevor der nächste Zug kam */ kit?: Kit }[] = [], selected: number | null = null, busy = false;
   const current = () => history[history.length - 1].pos, over = () => { const s = status(current()); return s === 'checkmate' || s === 'stalemate'; };
   function newGame(fen = START) { if (busy) return; history = [{ pos: fromFen(fen), san: '' }]; stage.board.blood.wipe(); th.fx.wipe(); th.arrows.wipe(); th.sweep(); field.clear(); refresh(); }
   /** Nimmt den eigenen letzten Zug zurück, samt der Antwort des Computers. Das Blut bleibt. */
-  function undo() { if (busy || history.length === 1) return; history.pop(); if (current().turn === COMPUTER && history.length > 1) history.pop(); refresh(); }
+  function undo() { if (busy || history.length === 1) return; history.pop(); if (current().turn === COMPUTER && history.length > 1) history.pop(); refresh(); const k = history[history.length - 1].kit; if (k) field.outfit(k); }
   function refresh() { selected = null; field.hand.release(); const p = current(); field.alarm(inCheck(p) ? p.board.findIndex((x) => x === (p.turn === 'w' ? 'K' : 'k')) : null); field.select(null, []); field.arrange(current()); tell(); }
 
   /** Erster Tipp wählt eine eigene Figur, zweiter Tipp auf ein markiertes Feld zieht. */
@@ -51,14 +52,16 @@ async function start() {
     await play(step.value);
   }
   async function play(move: Move) {
-    field.select(null, []); const pos = current(), next = { pos: makeMove(pos, move), san: san(pos, move) }; gaze.copy(center(move.to));
+    history[history.length - 1].kit = field.kit(); field.select(null, []); const pos = current(), next = { pos: makeMove(pos, move), san: san(pos, move) }; gaze.copy(center(move.to));
     if (move.captured === undefined || length === 'off') await field.play(move); else {
       const duel = !!field.soldier(move.from) && !!field.soldier(move.captured), scene = field.hand.choose(field.cast(move), duel); // zu Fuß gegen zu Fuß wird gekämpft, alles andere sind Szenen
-      if (scene) { skipping = false; acting = true; document.body.dataset.duel = 'on'; await field.play(move, scene); acting = skipping = false; delete document.body.dataset.duel; } else await battle(move, colorOf(pos.board[move.from]!) === 'w' ? 'roman' : 'german');
+      if (scene) { skipping = false; acting = true; document.body.dataset.duel = 'on'; const cast = field.cast(move), high = cast.A.body.tall > 3 || cast.X.body.tall > 3; if (near) { await dip(1, 0.2); shot = { R: { pos: cast.A.body.group.position }, G: { pos: cast.b }, axis: Math.atan2(cast.d.x, cast.d.z), facing: () => Math.atan2(cast.d.x, cast.d.z), least: high ? 9.5 : 7.5, high: high ? 1.5 : 1.05 }; home.at.copy(camera.position); home.target.copy(controls.target); const o = camera.position.clone().sub(controls.target); mode('fight'); cam.start(shot, Math.atan2(-o.z, o.x)); void dip(0, 0.25); }
+        await field.play(move, scene); if (shot) { await dip(1, 0.2); shot = null; field.show(); mode('board'); camera.position.copy(home.at); controls.target.copy(home.target); controls.update(); void dip(0, 0.3); } acting = skipping = false; delete document.body.dataset.duel; } else await battle(move, colorOf(pos.board[move.from]!) === 'w' ? 'roman' : 'german');
     }
     if (move.promotion) field.crown(move.to); history.push(next); refresh(); if (status(next.pos) === 'checkmate' && length !== 'off') { if (!skipping) await field.surrender(next.pos.turn === 'w' ? 'roman' : 'german'); }
   }
 
+  let shot: Pair | null = null; // Nahkamera für eine Szene
   let plan: Partial<Choice> | null = null; // nur zum Prüfen: Vorgaben für den nächsten Kampf
   let acting = false, skipping = false; // eine Szene läuft; Überspringen spult vor
 
@@ -71,7 +74,8 @@ async function start() {
     gaze.copy(a).add(b).multiplyScalar(0.5); mine.foe = b; foe.foe = a; if (close) await Promise.all([th.fetchHeroes(), dip(1, 0.22)]); else await field.wait(0.06); // Angriff heißt Angriff
     const { R, G } = th.cast(rs.who, gs.who, close), planted = [rs.plant(), gs.plant()].filter((o) => o !== null); for (const o of planted) scene.add(o);
     th.sweep(); stage.board.blood.dry(); R.reset(); G.reset(); mine.group.visible = foe.group.visible = false; R.wear(rs.scars); G.wear(gs.scars); R.blood.take(rs.blood); G.blood.take(gs.blood); // wer schon blutig war, bleibt es
-    const fight = new Fight(R, G, th.world, gaze.clone(), Math.atan2(g.x - r.x, g.z - r.z), { winner, seed: Math.random(), length: length === 'off' ? 'short' : length === 'mixed' ? undefined : length, start: r.distanceTo(g) / 2, arms: { roman: rs.fighting, german: gs.fighting }, ...plan }); plan = null; fight.update(0, 0); fight.update(0, 0);
+    const terms: Omit<Choice, 'seed'> = { winner, length: length === 'off' ? 'short' : length === 'mixed' ? someLength() : length, start: r.distanceTo(g) / 2, arms: { roman: rs.fighting, german: gs.fighting }, ...plan }, make = (c: { seed: number; trial?: boolean }) => new Fight(R, G, th.world, gaze.clone(), Math.atan2(g.x - r.x, g.z - r.z), { ...terms, ...c });
+    const fight = make({ seed: plan?.seed ?? direct(make, 14) }); plan = null; R.wear(rs.scars); G.wear(gs.scars); fight.update(0, 0); fight.update(0, 0);
     if (close) { home.at.copy(camera.position); home.target.copy(controls.target); const o = camera.position.clone().sub(controls.target); mode('fight'); cam.start(fight, Math.atan2(-o.z, o.x)); }
     const over = new Promise<void>((done) => { duel = { R, G, planted, fight, move, winner, near: close, t: 0, leave: 0, there: 0, skip: false, hidden: new Set(), done }; }); document.body.dataset.duel = 'on'; if (close) await dip(0, 0.3); await over; if (close) await dip(1, 0.22);
     const d = duel!; duel = null; delete document.body.dataset.duel; if (d.t < fight.hit + 1.2) field.stain(b); field.settle(move, d.t < fight.hit ? mine.arms : fight.spoils, d.t < fight.hit ? undefined : fight.keepsakes); field.soldier(move.to)!.blood.take((winner === 'roman' ? R : G).blood);
@@ -111,9 +115,9 @@ async function start() {
   function frame(dt: number, now: number, draw = true, ahead = false) {
     if (skipping && !ahead) { for (let k = 0; k < 7; k++) frame(Math.max(dt, 1 / 40), now, false, true); dt = 0; }
     clock += dt; const list = runs; runs = []; for (const x of list) { x.t += dt; const k = Math.min(1, x.t / x.s); x.step(k); if (k < 1) runs.push(x); else x.done(); }
-    if (duel) clash(duel, dt, now); else { th.debris(dt); field.makeRoom(null, dt, []); } if (!cam.on && !flight) controls.update();
+    if (duel) clash(duel, dt, now); else { th.debris(dt); field.makeRoom(null, dt, []); if (shot && cam.on) { cam.update(shot, 0, dt, now); field.show((at) => at.distanceTo(shot!.R.pos) < 0.4 || at.distanceTo(shot!.G.pos) < 0.4 || !blocks(at, camera.position, cam.aim, false)); } } if (!cam.on && !flight) controls.update();
     field.tick(clock, dt, gaze); const eye = camera.position.clone().sub(controls.target), steep = eye.y / eye.length(); stage.seen(eye.length(), steep); field.discs(steep); stage.tick(clock); if (!ahead) th.ambient(clock, dt);
-    if (cam.on) stage.focus(V(cam.aim.x, 0, cam.aim.z), 4.2); else stage.focus(V(), HALF + 3.4);
+    if (cam.on) stage.focus(V(cam.aim.x, 0, cam.aim.z), shot ? 6.5 : 4.2); else stage.focus(V(), HALF + 3.4);
     if (draw) renderer.render(scene, camera);
   }
 

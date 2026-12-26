@@ -6,6 +6,7 @@ import { OWN, ROLE, type Arms, type Blade, type Lance, type Wall, type Who } fro
 import { BLADES, gear, HEX, PILUM, SCUTUM, SPEAR, type Mats } from './gear.ts';
 import { Spring, Tracks } from './tracks.ts';
 import { bloodSkin, type BloodSkin } from './blood.ts';
+import { Cape, CAPES } from './cape.ts';
 import { dress, scar, type Scar, type ScarKind } from './scars.ts';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
@@ -29,17 +30,17 @@ export class Fighter {
   /** Punkt in der Welt, auf den die Waffenspitze gezogen wird, solange `lock` > 0. */
   target: ((u: number, v: number, depth: number) => THREE.Vector3) | null = null;
   readonly man: Man; readonly clips: Clips; private mats: Mats; scars: Scar[] = [];
-  readonly who: Who;
+  readonly who: Who; private cape: Cape | null = null;
   constructor(man: Man, m: Mats, clips: Clips, who: Who) {
     const role = ROLE[who]; this.who = who;
     const steel = BLADES[role.blade]; this.man = man; this.clips = clips; this.mats = m; this.poled = !!role.pole;
     this.root.add(man.group); this.blood = bloodSkin(man.mesh.material as THREE.MeshStandardMaterial);
     this.skins = { blade: bladeMats(m, this.bladeBlood), off: bladeMats(m, this.offBlood), wall: shieldMats(m, this.shieldBlood) }; this.sheath = steel.sheath ? steel.sheath(m) : new THREE.Group();
-    man.group.add(this.sheath); this.sprint = readGait(man, clips, 'sprint', 1.6, 4); this.reset();
+    if (CAPES[who]) this.cape = new Cape(man, who); man.group.add(this.sheath); this.sprint = readGait(man, clips, 'sprint', 1.6, 4); this.reset();
   }
   reset() {
     this.gearUp({ weapon: 'spear', shield: true }); this.weapon = 'spear'; this.shieldHeld = true; this.dead = 0; this.fade(1); this.blood.reset(); this.bladeBlood.value = this.shieldBlood.value = 0; this.target = null; this.kickAt = null; for (const k of this.impaled) if (k.o.userData.arrow) k.o.removeFromParent(); this.impaled = []; this.lift = 0; this.press = 0; this.dodge.set(0, 0, 0); this.run = this.runW = 0; this.reach = this.length.spear; this.deathClip = null; this.steps = 0; this.aimed = [null, null]; this.held = [null, null];
-    for (const s of Object.values(this.jolt)) s.x = s.v = 0; this.man.forget();
+    for (const s of Object.values(this.jolt)) s.x = s.v = 0; this.man.forget(); this.cape?.forget();
     this.targetL = null; this.offBlood.value = 0; this.spear.whole.visible = true; for (const g of [this.spear.head, this.spear.shaft]) g.removeFromParent();
     this.shield.scale.setScalar(1); this.blade.scale.setScalar(1); this.wear([]); this.stuck.length = 0;
     this.feet = [0, 1].map(() => ({ at: V(), yaw: 0, from: V(), to: V(), yaw0: 0, yaw1: 0, t: 1, dur: 0.3, air: false })) as [Foot, Foot]; this.vel.set(0, 0, 0); this.started = false;
@@ -139,7 +140,7 @@ export class Fighter {
     const pq = man.q[man.i.pelvis], hang = man.kind === 'roman' ? { p: V(-0.205, 0.985, 0.045), q: E(0.16, 0, 0.09) } : this.kind.blade === 'sax' ? { p: V(0.085, 1.045, 0.165), q: SAX_HANG.clone() } : this.kind.blade === 'axe' ? { p: V(0.12, 0.72, 0.16), q: E(0.10, 0, -0.12) } : { p: V(-0.15, 1.075, 0.15), q: E(0.05, 0, -Math.PI / 2 - 0.10) };
     man.point('pelvis', hang.p, this.sheath.position); this.sheath.quaternion.copy(pq).multiply(hang.q); if (man.kind === 'german') this.sheath.quaternion.multiply(E(0, Math.PI / 2, 0));
     if (this.weapon !== 'blade' && this.blade.parent === man.group) { const off = V(0, man.kind === 'roman' ? 0.0 : 0.0, 0).applyQuaternion(this.sheath.quaternion); this.blade.quaternion.copy(this.sheath.quaternion).multiply(man.kind === 'roman' ? E(0, 0, Math.PI) : new THREE.Quaternion()); this.blade.position.copy(this.sheath.position).add(off); if (man.kind === 'roman') this.blade.position.add(V(0, 0.14, 0).applyQuaternion(this.sheath.quaternion)); }
-    man.group.updateMatrixWorld(true);
+    man.group.updateMatrixWorld(true); this.cape?.update(dt, this.gone);
     return landed;
   }
   private aimed: (THREE.Vector3 | null)[] = [null, null]; private held: (THREE.Vector3 | null)[] = [null, null];
