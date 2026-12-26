@@ -15,12 +15,17 @@ class Build {
     return this;
   }
   done(m: Mats) {
-    const out = new THREE.Group();
-    for (const k of ['dull', 'metal'] as const) { const t = this.parts[k]; if (!t.p.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(t.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(t.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t.u, 2)); g.setIndex(t.i); const mesh = new THREE.Mesh(g, m[k]); mesh.castShadow = mesh.receiveShadow = true; out.add(mesh); }
+    const out = new THREE.Group(), kinds = (['dull', 'metal'] as const).filter((k) => this.parts[k].p.length);
+    if (m.one) { // ein Netz für beides: spart auf dem Brett die Hälfte der Zeichenaufrufe
+      const p: number[] = [], n: number[] = [], u: number[] = [], i: number[] = [], w: number[] = []; for (const k of kinds) { const t = this.parts[k], o = p.length / 3; for (const x of t.p) p.push(x); for (const x of t.n) n.push(x); for (const x of t.u) u.push(x); for (const x of t.i) i.push(x + o); for (let q = 0; q < t.p.length / 3; q++) w.push(k === 'metal' ? 1 : 0); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('iron', new THREE.Float32BufferAttribute(w, 1)); g.setIndex(i); const mesh = new THREE.Mesh(g, m.one); mesh.castShadow = mesh.receiveShadow = true; out.add(mesh); return out; }
+    for (const k of kinds) { const t = this.parts[k], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(t.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(t.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t.u, 2)); g.setIndex(t.i); const mesh = new THREE.Mesh(g, m[k]); mesh.castShadow = k === 'dull' || kinds.length === 1; mesh.receiveShadow = true; out.add(mesh); }
     return out;
   }
 }
-export interface Mats { dull: THREE.MeshStandardMaterial; metal: THREE.MeshStandardMaterial }
+/** `one` = beides in einem Material, für alles, was nur auf dem Brett steht. */
+export interface Mats { dull: THREE.MeshStandardMaterial; metal: THREE.MeshStandardMaterial; one?: THREE.MeshStandardMaterial }
+export function oneMaterial(m: Mats): THREE.MeshStandardMaterial { const o = m.dull.clone(); o.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float iron; varying float vIron;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvIron = iron;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vIron;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .36, vIron);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, .88, vIron);'); }; return o; }
 export function gearMaterials(tex: THREE.Texture): Mats {
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 6;
   return { dull: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.78, side: THREE.DoubleSide }), metal: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.36, metalness: 0.88, color: '#ffffff', side: THREE.DoubleSide }) };

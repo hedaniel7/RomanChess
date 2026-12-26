@@ -13,7 +13,7 @@ import { stepProps, type Fight, type World } from './fight.ts';
 import { FightCam } from './fightcam.ts';
 import { Fighter } from './fighter.ts';
 import { readGait } from './gait.ts';
-import { gearMaterials } from './gear.ts';
+import { gearMaterials, oneMaterial } from './gear.ts';
 import { Man, readClips } from './man.ts';
 import { ROLE, type Side, type Who } from './cast.ts';
 import type { Horse } from './mount.ts';
@@ -41,7 +41,7 @@ export async function openTheater(view: HTMLElement, progress: (k: number) => vo
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 260), controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.dampingFactor = 0.07; controls.minDistance = 2.2; controls.maxDistance = 22; controls.maxPolarAngle = 1.52; controls.minPolarAngle = 0.25; controls.enablePan = false;
   const cam = new FightCam(camera, controls), world: World = { blood: drops, props: [], scene, sound: (n, p) => sound.play(n, p), chips: (a, d, n, k) => chips.burst(a, d, n, k), shake: (k) => { cam.shake = Math.min(1.4, cam.shake + k); } };
   let ratio = Math.min(devicePixelRatio, 2), sum = 0, frames = 0, wait = 0, rate = 0, limit = Infinity, rest = 0;
-  const kit = models(files, mats, clips, extra ? { eagle: extra[4].scene, staff: extra[5].scene, oval: extra[6] } : {}), arrows = new Arrows(kit); scene.add(arrows.group);
+  const kit = models(files, { ...mats, one: oneMaterial(mats) }, clips, extra ? { eagle: extra[4].scene, staff: extra[5].scene, oval: extra[6] } : {}), arrows = new Arrows(kit); scene.add(arrows.group);
   const camp = makeCamp((k) => kit.piece(k)), ravens = new Ravens(camp.perches); scene.add(camp.group, ravens.mesh); const smoulder = camp.fires.map(() => 0); let air = 0;
   return {
     renderer, stage, scene, drops, chips, fx, arrows, ravens, camera, controls, cam, world, models: kit, horses: extra && ({ roman: extra[0], german: extra[1] } as Record<Side, Horse>), towers: extra && ({ roman: extra[2].scene, german: extra[3].scene } as Record<Side, THREE.Group>),
