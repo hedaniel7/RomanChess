@@ -19,7 +19,7 @@ _Captured 2026-10-10 from Daniel's voice note. An earlier attempt was an empty G
 
 ## Start here next time (status 2026-12-26, morning)
 
-**Where we are.** The whole chess game is a battle now. Page "Roman Chess: die Schlacht", or `npm run dev` and open `/schlacht.html`. You play Rome, the computer plays the Germanic tribes, same rules and same opponent as in the live game. The live game on `main` is untouched.
+**Where we are.** The whole chess game is a battle now (pictures: `vision/battle-2026-12-26.jpg`). Page "Roman Chess: die Schlacht", or `npm run dev` and open `/schlacht.html`. You play Rome, the computer plays the Germanic tribes, same rules and same opponent as in the live game. The live game on `main` is untouched.
 
 **What Daniel asked for in the night of 2026-12-26, and what happened to it**
 
